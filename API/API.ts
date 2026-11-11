@@ -1,6 +1,6 @@
 import type { Response } from "express";
-import { StatusCode, type IAPI200, type IAPI400 } from "./IAPIResponses.ts";
-import getCurrentTimeString from "../Utils/Time.ts";
+import { StatusCode, type IAPI200, type IAPI400 } from "./IAPIResponses";
+import getCurrentTimeString from "../Utils/Time";
 
 
 interface IFullAPIData {

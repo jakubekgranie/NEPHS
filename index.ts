@@ -1,35 +1,42 @@
-import express, { type Request, type Response, type Express } from "express";
-
-import mysql2 from "mysql2";
+import express, { type Express, type Request, type Response } from "express";
+import {
+    createConnection,
+    type Connection,
+    type ConnectionOptions,
+} from "mysql2";
 import type {
-	QueryError,
-	QueryResult,
-	ResultSetHeader,
+    QueryError,
+    QueryResult,
     RowDataPacket,
-} from "./node_modules/mysql2/typings/mysql/index.ts";
+} from "./node_modules/mysql2/typings/mysql/index";
 
-import type IError from "./Interfaces/IError.ts";
-import { serveAPIResponse, throwAPIError } from "./API/API.ts";
-import getCurrentTimeString from "./Utils/Time.ts";
+import { serveAPIResponse, throwAPIError } from "./API/API";
+import type IError from "./Interfaces/IError";
+import getCurrentTimeString from "./Utils/Time";
 
+interface IConfiguration {
+	port: number;
+	errorCodes: { [key: string]: string };
+	connectionCredentials: ConnectionOptions;
+}
 const app: Express = express(),
-	connection = mysql2.createConnection({
-		host: "localhost",
-		user: "root",
-		database: "school",
-		multipleStatements: false,
-	}),
-	CONFIG: { port: number; errorCodes: { [key: string]: string } } =
-		Object.freeze({
-			port: 8080,
-			errorCodes: {
-				"MYSQL-0": "An unknown MySQL2 error has occurred.",
-			},
-		});
+	CONFIG: IConfiguration = Object.freeze({
+		port: 8080,
+		errorCodes: {
+			"MYSQL-0": "An unknown MySQL2 error has occurred.",
+		},
+		connectionCredentials: {
+			host: "localhost",
+			user: "dbconn",
+			database: "school",
+			password: "root",
+			multipleStatements: false,
+		},
+	});
 
 function getActiveErrors(errorList: IError[]): readonly string[] {
 	return Object.freeze(
-		Object.freeze(errorList)
+		errorList
 			.filter((error: IError) => error.predicate)
 			.map((error: IError) => error.msg),
 	);
@@ -376,42 +383,77 @@ app.get("/oceny", ({ ip, url, query }: Request, res: Response): void => {
 		});
 	}
 });
-/*
+
 app.get(
 	"/database/school/create",
 	({ ip, url }: Request, res: Response): void => {
-		let failed: boolean = false;
+		const { connectionCredentials }: IConfiguration = CONFIG;
+		let connection: Connection = createConnection(connectionCredentials),
+			queries: readonly string[] = Object.freeze([
+				"DROP TABLE IF EXISTS Employees;",
+				"CREATE TABLE Employees(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY);",
+			]);
 
-		[
-			"DROP TABLE IF EXISTS Employees;",
-			"CREATE TABLE EMPLOYEES(Id INT UNSIGNED PRIMARY KEY);",
-		].forEach((query: string) => {
-			(connection.query(query),
-				(err: QueryError | null) => {
-					if (failed) return; 
-					if (err)
-						throwAPIError({ ip, url, res, errors: [err.message] });
-				});
-		});
+		let errors: string[] = [],
+			hasFailed: boolean = false;
 
-        if(!failed)
+		const logError: (err: QueryError, index?: number) => void = (
+			err,
+			index,
+		) => {
+			const { code, fatal, message }: QueryError = err;
+			errors.push(
+				`${index ? `${index}: ` : ""}[${code}${fatal ? " (FATAL)" : ""}] ${message}`,
+			);
+		};
+
+		type PotentialQueryError = QueryError | null;
+		for (let i: number = 0; i < queries.length; i++) {
+			connection.query(queries[i], (err: PotentialQueryError): void => {
+				if (err) {
+					logError(err, i);
+
+					if (err.fatal) hasFailed = true;
+				}
+			});
+
+			if (hasFailed) break;
+		}
+
+		connection.end();
+		if (hasFailed) {
+			throwAPIError({ ip, url, res, errors });
+			return;
+		}
+
+		connection = createConnection(connectionCredentials);
 		connection.query(
-			"SHOW TABLES;",
-			(err: QueryError | null, results: QueryResult) => {
-				serveAPIResponse({ ip, url, res, result: results as RowDataPacket[] });
+			'SHOW TABLES LIKE "Employees";',
+			(err: PotentialQueryError, result: QueryResult): void => {
+				if (err) {
+					logError(err);
+					throwAPIError({ ip, url, res, errors });
+				} else {
+					serveAPIResponse({
+						ip,
+						url,
+						res,
+						result: (result as RowDataPacket[])[0] as String,
+					});
+				}
 			},
 		);
+		connection.end();
 	},
 );
-*/
+
 app.listen(CONFIG.port, (): void => {
-	const date: Date = new Date(),
-		logLines: readonly string[] = Object.freeze([
-			`Server is running @ http://localhost:${CONFIG.port}`,
-			getCurrentTimeString(),
-			"",
-			"Server logs:",
-		]);
+	const logLines: readonly string[] = Object.freeze([
+		`Server is running @ http://localhost:${CONFIG.port}`,
+		getCurrentTimeString(),
+		"",
+		"Server logs:",
+	]);
 
 	let max: number = 0;
 	logLines.forEach(({ length }: string): void => {

@@ -1,8 +1,13 @@
+/**************************************************/
+/*                                                */
+/*        Jakub Namyślak - Baza do Node.js        */
+/*                                                */
+/**************************************************/
+
 DROP DATABASE IF EXISTS school;
 CREATE DATABASE school;
 USE school;
 
-START TRANSACTION;
 CREATE TABLE Classes (
     Id int UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     Stage tinyint UNSIGNED NOT NULL CHECK(Stage BETWEEN 0 AND 6),
@@ -30,4 +35,12 @@ INSERT INTO Students(ClassId, Name, Surname) VALUES
 (2, "Alicja", "Gocyła"),
 (3, "Jakub", "Namyślak");
 
-COMMIT;
+DROP USER IF EXISTS "dbconn"@"localhost";
+ 
+CREATE USER "dbconn"@"localhost" 
+IDENTIFIED WITH mysql_native_password 
+BY "root";
+
+GRANT SELECT, INSERT, CREATE, DROP, UPDATE
+ON school.*
+TO dbconn@localhost;

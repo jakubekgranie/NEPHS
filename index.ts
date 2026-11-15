@@ -6,7 +6,6 @@ import {
 } from "mysql2/promise";
 import type {
 	QueryError,
-	QueryResult,
 	RowDataPacket,
 } from "./node_modules/mysql2/typings/mysql/index";
 
@@ -25,7 +24,7 @@ const app: Express = express(),
 		errorCodes: {
 			"MYSQL-0": "An unknown MySQL2 error has occurred.",
 			"MYSQL-1":
-				"executeReadQuery() has not returned neither an error, nor the read data.",
+				"executeReadQuery() has returned neither an error, nor the read data.",
 		},
 		connectionCredentials: {
 			host: "localhost",
@@ -493,6 +492,6 @@ app.listen(CONFIG.port, (): void => {
 		if (length > max) max = length;
 	});
 
-	console.log(`\n${"==== JNAMYSLAK-ANGULAR ".padEnd(max, "=")}`);
+	console.log(`\n${"==== JNAMYSLAK-NODE.JS API ".padEnd(max, "=")}`);
 	logLines.forEach((line: string): void => console.log(line));
 });

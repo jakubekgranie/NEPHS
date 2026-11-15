@@ -40,7 +40,7 @@ export function throwAPIError({ ip, url, res, errors }: IAPIErrorProps): void {
         url,
 		res,
 		statusCode: StatusCode.BadRequest,
-		msg: errors,
+		msg: {errors},
         logMsg: "Caught API error"
 	});
 }

@@ -1,13 +1,13 @@
 import express, { type Express, type Request, type Response } from "express";
 import {
-    createConnection,
-    type Connection,
-    type ConnectionOptions,
-} from "mysql2";
+	createConnection,
+	type Connection,
+	type ConnectionOptions,
+} from "mysql2/promise";
 import type {
-    QueryError,
-    QueryResult,
-    RowDataPacket,
+	QueryError,
+	QueryResult,
+	RowDataPacket,
 } from "./node_modules/mysql2/typings/mysql/index";
 
 import { serveAPIResponse, throwAPIError } from "./API/API";
@@ -24,6 +24,8 @@ const app: Express = express(),
 		port: 8080,
 		errorCodes: {
 			"MYSQL-0": "An unknown MySQL2 error has occurred.",
+			"MYSQL-1":
+				"executeReadQuery() has not returned neither an error, nor the read data.",
 		},
 		connectionCredentials: {
 			host: "localhost",
@@ -298,7 +300,13 @@ app.get(
 					result = a * b;
 					break;
 				default:
-					throw "Unexcepted operator error!";
+					throwAPIError({
+						ip,
+						url,
+						res,
+						errors: ["Unexcepted operator error!"],
+					});
+					return;
 			}
 
 			serveAPIResponse({ ip, url, res, result });
@@ -384,66 +392,91 @@ app.get("/oceny", ({ ip, url, query }: Request, res: Response): void => {
 	}
 });
 
+function parseError(
+	{ code, fatal, message }: QueryError,
+	index: number = 0,
+): string {
+	return `${index}: [${code}${fatal ? " (FATAL)" : ""}] ${message}`;
+}
+
+async function executeNonRetrievalQueries(
+	connection: Connection,
+	queries: readonly string[],
+): Promise<string[]> {
+	const errors: string[] = [];
+
+	for (let i: number = 0; i < queries.length; i++) {
+		try {
+			await connection.query(queries[i]);
+		} catch (err) {
+			const castError: QueryError = err as QueryError;
+
+			errors.push(parseError(castError, i));
+			if (castError.fatal) break;
+		}
+	}
+
+	return errors;
+}
+
+interface IReadQueryResult {
+	error?: string;
+	data?: string;
+}
+async function executeReadQuery(
+	connection: Connection,
+	query: string,
+): Promise<IReadQueryResult> {
+	try {
+		return {
+			data: Object.values(
+				((await connection.query(query)) as RowDataPacket[])[0],
+			)[0],
+		};
+	} catch (err) {
+		return { error: parseError(err as QueryError) };
+	}
+}
+
 app.get(
 	"/database/school/create",
-	({ ip, url }: Request, res: Response): void => {
+	async ({ ip, url }: Request, res: Response): Promise<void> => {
 		const { connectionCredentials }: IConfiguration = CONFIG;
-		let connection: Connection = createConnection(connectionCredentials),
-			queries: readonly string[] = Object.freeze([
+		let connection: Connection = await createConnection(
+			connectionCredentials,
+		);
+
+		let errors: string[] = await executeNonRetrievalQueries(
+			connection,
+			Object.freeze([
 				"DROP TABLE IF EXISTS Employees;",
 				"CREATE TABLE Employees(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY);",
-			]);
-
-		let errors: string[] = [],
-			hasFailed: boolean = false;
-
-		const logError: (err: QueryError, index?: number) => void = (
-			err,
-			index,
-		) => {
-			const { code, fatal, message }: QueryError = err;
-			errors.push(
-				`${index ? `${index}: ` : ""}[${code}${fatal ? " (FATAL)" : ""}] ${message}`,
-			);
-		};
-
-		type PotentialQueryError = QueryError | null;
-		for (let i: number = 0; i < queries.length; i++) {
-			connection.query(queries[i], (err: PotentialQueryError): void => {
-				if (err) {
-					logError(err, i);
-
-					if (err.fatal) hasFailed = true;
-				}
-			});
-
-			if (hasFailed) break;
-		}
-
-		connection.end();
-		if (hasFailed) {
-			throwAPIError({ ip, url, res, errors });
-			return;
-		}
-
-		connection = createConnection(connectionCredentials);
-		connection.query(
-			'SHOW TABLES LIKE "Employees";',
-			(err: PotentialQueryError, result: QueryResult): void => {
-				if (err) {
-					logError(err);
-					throwAPIError({ ip, url, res, errors });
-				} else {
-					serveAPIResponse({
-						ip,
-						url,
-						res,
-						result: (result as RowDataPacket[])[0] as String,
-					});
-				}
-			},
+			]),
 		);
-		connection.end();
+
+		if (errors.length > 0) {
+			throwAPIError({ ip, url, res, errors });
+			connection.end();
+		} else {
+			const { error, data }: IReadQueryResult = await executeReadQuery(
+				connection,
+				'SHOW TABLES LIKE "Employees";',
+			);
+
+			if (typeof error !== "undefined")
+				throwAPIError({ ip, url, res, errors: [error] });
+			else if (typeof data !== "undefined")
+				serveAPIResponse({ ip, url, res, result: data });
+			else
+				throwAPIError({
+					ip,
+					url,
+					res,
+					errors: [CONFIG.errorCodes["MYSQL-1"]],
+				});
+
+			connection.end();
+		}
 	},
 );
 

@@ -22,7 +22,7 @@ import getCurrentTimeString from "./Utils/Time";
 interface IConfiguration {
 	port: number;
 	errorCodes: { [key: string]: string };
-    FSPath: string
+    FileSystem: { path: string }
 	connectionCredentials: ConnectionOptions;
 	CRUDPath: string;
 	defaultFetchHeaders: RequestInit["headers"];
@@ -35,7 +35,9 @@ const app: Express = express(),
 			"MYSQL-1":
 				"executeReadQuery() has returned neither an error, nor the read data.",
 		},
-        FSPath: "./FileSystem",
+		FileSystem: {
+            path: "./FileSystem",
+        },
 		connectionCredentials: {
 			host: "localhost",
 			user: "dbconn",
@@ -586,23 +588,22 @@ app.get(
 	`${CONFIG.CRUDPath}/update`,
 	async ({ ip, url }: Request, res: Response): Promise<void> => {
 		const { data, error }: IReadQueryResult =
-            await getStudentsTableContents();
-        if (error) {
-            throwAPIError({ ip, url, res, errors: [error] });
-            return;
-        }
-        else if (!data) {
-            throwMYSQL1Error({ ip, url, res });
-            return;
-        }
+			await getStudentsTableContents();
+		if (error) {
+			throwAPIError({ ip, url, res, errors: [error] });
+			return;
+		} else if (!data) {
+			throwMYSQL1Error({ ip, url, res });
+			return;
+		}
 
 		const errors: readonly string[] = await fetch(
-				getFetchAddress("/update"),
-				{
-					method: "PATCH",
-					headers: CONFIG.defaultFetchHeaders,
-				},
-			).then(getFetchErrors);
+			getFetchAddress("/update"),
+			{
+				method: "PATCH",
+				headers: CONFIG.defaultFetchHeaders,
+			},
+		).then(getFetchErrors);
 
 		if (errors.length > 0) throwAPIError({ ip, url, res, errors });
 		else {
@@ -620,8 +621,7 @@ app.get(
 						after: after.data,
 					},
 				});
-            else
-                throwMYSQL1Error({ ip, url, res });
+			else throwMYSQL1Error({ ip, url, res });
 		}
 	},
 );
@@ -644,21 +644,19 @@ app.get(
 	`${CONFIG.CRUDPath}/delete`,
 	async ({ ip, url }: Request, res: Response): Promise<void> => {
 		const { data, error } = await getStudentsTableContents();
-        if (error) {
-            throwAPIError({ ip, url, res, errors: [error] });
-            return;
-        }
-        else if(!data)
-            throwMYSQL1Error({ ip, url, res });
+		if (error) {
+			throwAPIError({ ip, url, res, errors: [error] });
+			return;
+		} else if (!data) throwMYSQL1Error({ ip, url, res });
 
 		const errors = await fetch(getFetchAddress("/delete"), {
-				method: "DELETE",
-				headers: CONFIG.defaultFetchHeaders,
-			}).then(getFetchErrors);
+			method: "DELETE",
+			headers: CONFIG.defaultFetchHeaders,
+		}).then(getFetchErrors);
 
-        if (errors.length > 0) throwAPIError({ ip, url, res, errors});
-        else {
-            const after: IReadQueryResult = await getStudentsTableContents();
+		if (errors.length > 0) throwAPIError({ ip, url, res, errors });
+		else {
+			const after: IReadQueryResult = await getStudentsTableContents();
 
 			if (after.error)
 				throwAPIError({ ip, url, res, errors: [after.error] });
@@ -672,22 +670,62 @@ app.get(
 						after: after.data,
 					},
 				});
-            else
-                throwMYSQL1Error({ ip, url, res });
-        }
+			else throwMYSQL1Error({ ip, url, res });
+		}
 	},
 );
 
-app.get("/read/:file", ({ip, url}: Request, res: Response): void => {
-    let text: string;
-    
-    let hasFailed: boolean = false;
-    fs.readFile(`${CONFIG.FSPath}/test.txt`, (err: NodeJS.ErrnoException | null, data) => {
-        if (err){
-            throwAPIError({ ip, url, res, errors: [err.]})
+function throwFileSystemError(
+	{ ip, url, res }: IFunctionalAPIData,
+	{ code, message }: NodeJS.ErrnoException,
+): void {
+	throwAPIError({ ip, url, res, errors: [`[${code}$]: ${message}`] });
+}
+
+type FileSystemError = NodeJS.ErrnoException | null;
+// /read/:file
+app.get("/read/:file", ({ ip, url, params: { file } }: Request, res: Response): void => {
+    const { FileSystem: {path} }: IConfiguration = CONFIG;
+	fs.readFile(
+		`${path}/${file}`,
+		{encoding: "utf-8"},
+		(err: FileSystemError, data) => {
+			if (err) throwFileSystemError({ ip, url, res }, err);
+			else serveAPIResponse({ ip, url, res, result: data.length > 0 ? data : null });
+		},
+	);
+});
+
+app.get("/save/:file/:msg", ({ ip, url, params: { file, msg }, query: { forceSave }}: Request, res: Response): void => {
+    const { FileSystem: {path}}: IConfiguration = CONFIG;
+    let code: number = NaN,
+        hasFailed: boolean = false;
+    file = `${path}/${file}`;
+
+    const writeToFile: () => void = () => fs.writeFile(file, msg.toString(), "utf-8", (err: FileSystemError): void => {
+        if (err) {
+            throwFileSystemError({ip, url, res}, err);
+            hasFailed = true;
         }
-    });
-})
+    }),
+        fileDoesntExist = !fs.existsSync(file),
+        shouldOverwrite: boolean = !fileDoesntExist && forceSave?.toString() === "true";
+
+    if (fileDoesntExist || shouldOverwrite){
+        if (fileDoesntExist)
+            code = 1;
+        else if (shouldOverwrite)
+            code = -1;
+
+        writeToFile();
+        if(hasFailed)
+            return;
+    }
+    else
+        code = 0;
+
+    serveAPIResponse({ ip, url, res, result: code});
+});
 
 app.listen(CONFIG.port, (): void => {
 	const logLines: readonly string[] = Object.freeze([

@@ -9,5 +9,5 @@ export interface IAPI400 {
 	errors: readonly string[];
 }
 export interface IAPI200 {
-	result: Object;
+	result: any;
 }

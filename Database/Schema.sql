@@ -41,6 +41,6 @@ CREATE USER "dbconn"@"localhost"
 IDENTIFIED WITH mysql_native_password 
 BY "root";
 
-GRANT SELECT, INSERT, CREATE, DROP, UPDATE
+GRANT SELECT, INSERT, CREATE, DROP, UPDATE, DELETE
 ON school.*
 TO dbconn@localhost;

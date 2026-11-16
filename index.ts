@@ -1,4 +1,6 @@
 import express, { type Express, type Request, type Response } from "express";
+import fs from "node:fs";
+
 import {
 	createConnection,
 	type Connection,
@@ -9,14 +11,21 @@ import type {
 	RowDataPacket,
 } from "./node_modules/mysql2/typings/mysql/index";
 
-import { serveAPIResponse, throwAPIError } from "./API/API";
+import {
+	type IFunctionalAPIData,
+	serveAPIResponse,
+	throwAPIError,
+} from "./API/API";
 import type IError from "./Interfaces/IError";
 import getCurrentTimeString from "./Utils/Time";
 
 interface IConfiguration {
 	port: number;
 	errorCodes: { [key: string]: string };
+    FSPath: string
 	connectionCredentials: ConnectionOptions;
+	CRUDPath: string;
+	defaultFetchHeaders: RequestInit["headers"];
 }
 const app: Express = express(),
 	CONFIG: IConfiguration = Object.freeze({
@@ -26,12 +35,17 @@ const app: Express = express(),
 			"MYSQL-1":
 				"executeReadQuery() has returned neither an error, nor the read data.",
 		},
+        FSPath: "./FileSystem",
 		connectionCredentials: {
 			host: "localhost",
 			user: "dbconn",
 			database: "school",
 			password: "root",
 			multipleStatements: false,
+		},
+		CRUDPath: "/database/school",
+		defaultFetchHeaders: {
+			"Content-type": "application/json;charset=UTF-8",
 		},
 	});
 
@@ -47,18 +61,21 @@ app.get("/", ({ ip, url }: Request, res: Response): void =>
 	serveAPIResponse({ ip, url, res, result: "Welcome on the homepage!" }),
 );
 
+// /uczen/:imie
 app.get(
 	"/pupil/:name",
 	({ ip, url, params: { name } }: Request, res: Response): void =>
 		serveAPIResponse({ ip, url, res, result: `Welcome, ${name}!` }),
 );
 
+// /produkt/:nazwa/:cena
 app.get(
 	"/products/check/:name/:price",
 	({ ip, url, params }: Request, res: Response): void =>
 		serveAPIResponse({ ip, url, res, result: params }),
 );
 
+// /oblicz
 app.get(
 	"/products/sort",
 	({ ip, url, query: { reverse } }: Request, res: Response): void => {
@@ -105,32 +122,7 @@ app.get(
 	},
 );
 
-app.get("/calculate", ({ ip, url, query }: Request, res: Response): void => {
-	const a: number = Number.parseFloat(query.a?.toString() || ""),
-		b: number = Number.parseFloat(query.b?.toString() || ""),
-		errors: readonly string[] = getActiveErrors([
-			{
-				predicate: isNaN(a),
-				msg: "Parameter \'a\' is not a number!",
-			},
-			{
-				predicate: isNaN(b),
-				msg: "Parameter \'b\' is not a number!",
-			},
-		]);
-
-	if (errors.length !== 0) throwAPIError({ ip, url, res, errors });
-	else
-		serveAPIResponse({
-			ip,
-			url,
-			res,
-			result:
-				Number.parseFloat(a.toString()) +
-				Number.parseFloat(b.toString()),
-		});
-});
-
+// /wiek/:wiek
 app.get("/age/:age", ({ ip, url, params }: Request, res: Response): void => {
 	const age: number = Number.parseInt(params.age.toString());
 	if (isNaN(age))
@@ -149,6 +141,7 @@ app.get("/age/:age", ({ ip, url, params }: Request, res: Response): void => {
 		});
 });
 
+// /szukaj
 app.get("/search", ({ ip, url, query: { q } }: Request, res: Response): void =>
 	serveAPIResponse({
 		ip,
@@ -165,7 +158,8 @@ app.get("/search", ({ ip, url, query: { q } }: Request, res: Response): void =>
 	}),
 );
 
-app.get("/rect", ({ ip, url, query }: Request, res: Response): void => {
+// /prostokat
+app.get("/rectangle", ({ ip, url, query }: Request, res: Response): void => {
 	const a: number = Number.parseFloat(query.a?.toString() || ""),
 		b: number = Number.parseFloat(query.b?.toString() || ""),
 		errors: readonly string[] = getActiveErrors([
@@ -183,6 +177,7 @@ app.get("/rect", ({ ip, url, query }: Request, res: Response): void => {
 	else serveAPIResponse({ ip, url, res, result: a * b });
 });
 
+// /temperatura/:c
 app.get(
 	"/temperature",
 	({ ip, url, query: { temp } }: Request, res: Response): void => {
@@ -204,6 +199,7 @@ app.get(
 	},
 );
 
+// /login
 app.get(
 	"/login",
 	({ ip, url, query: { login, password } }: Request, res: Response): void => {
@@ -233,6 +229,7 @@ app.get(
 	},
 );
 
+// /rabat/:cena/:procent
 app.get(
 	"/discount/:price/:discount",
 	({ ip, url, params }: Request, res: Response): void => {
@@ -251,6 +248,7 @@ app.get(
 	},
 );
 
+// /kalkulator/:a/:b/:operacja
 app.get(
 	"/kalkulator/:a/:b/:operacja",
 	({ ip, url, params }: Request, res: Response): void => {
@@ -313,6 +311,7 @@ app.get(
 	},
 );
 
+// /oceny
 app.get("/oceny", ({ ip, url, query }: Request, res: Response): void => {
 	const min: number = Number.parseInt(query.min?.toString() || "");
 
@@ -391,7 +390,7 @@ app.get("/oceny", ({ ip, url, query }: Request, res: Response): void => {
 	}
 });
 
-function parseError(
+function parseMySQLError(
 	{ code, fatal, message }: QueryError,
 	index: number = 0,
 ): string {
@@ -401,7 +400,8 @@ function parseError(
 async function executeNonRetrievalQueries(
 	connection: Connection,
 	queries: readonly string[],
-): Promise<string[]> {
+): Promise<readonly string[]> {
+	Object.freeze(queries);
 	const errors: string[] = [];
 
 	for (let i: number = 0; i < queries.length; i++) {
@@ -410,17 +410,17 @@ async function executeNonRetrievalQueries(
 		} catch (err) {
 			const castError: QueryError = err as QueryError;
 
-			errors.push(parseError(castError, i));
+			errors.push(parseMySQLError(castError, i));
 			if (castError.fatal) break;
 		}
 	}
 
-	return errors;
+	return Object.freeze(errors);
 }
 
 interface IReadQueryResult {
 	error?: string;
-	data?: string;
+	data?: Object[];
 }
 async function executeReadQuery(
 	connection: Connection,
@@ -429,55 +429,265 @@ async function executeReadQuery(
 	try {
 		return {
 			data: Object.values(
-				((await connection.query(query)) as RowDataPacket[])[0],
-			)[0],
+				(await connection.query(query)) as RowDataPacket[][],
+			)[0] as Object[],
 		};
 	} catch (err) {
-		return { error: parseError(err as QueryError) };
+		return { error: parseMySQLError(err as QueryError) };
 	}
 }
 
-app.get(
-	"/database/school/create",
-	async ({ ip, url }: Request, res: Response): Promise<void> => {
-		const { connectionCredentials }: IConfiguration = CONFIG;
-		let connection: Connection = await createConnection(
-			connectionCredentials,
-		);
+async function getNewConnection(): Promise<Connection> {
+	return await createConnection(CONFIG.connectionCredentials);
+}
 
-		let errors: string[] = await executeNonRetrievalQueries(
-			connection,
-			Object.freeze([
+// CREATE
+app.post(
+	`${CONFIG.CRUDPath}/create`,
+	express.json(),
+	async ({ ip, url, method }: Request, res: Response): Promise<void> => {
+		const connection: Connection = await getNewConnection(),
+			errors = await executeNonRetrievalQueries(connection, [
 				"DROP TABLE IF EXISTS Employees;",
 				"CREATE TABLE Employees(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY);",
-			]),
-		);
+			]);
+		await connection.end();
 
-		if (errors.length > 0) {
-			throwAPIError({ ip, url, res, errors });
-			connection.end();
-		} else {
-			const { error, data }: IReadQueryResult = await executeReadQuery(
-				connection,
-				'SHOW TABLES LIKE "Employees";',
-			);
+		if (errors.length === 0)
+			serveAPIResponse({
+				ip,
+				url,
+				method,
+				res,
+				result: [],
+			});
+		else
+			throwAPIError({
+				ip,
+				url,
+				method,
+				res,
+				errors,
+			});
+	},
+);
+function throwMYSQL1Error({ ip, url, res }: IFunctionalAPIData): void {
+	throwAPIError({ ip, url, res, errors: [CONFIG.errorCodes["MYSQL-1"]] });
+}
+
+function getFetchAddress(path: string): string {
+	const { port, CRUDPath }: IConfiguration = CONFIG;
+	return `http://127.0.0.1:${port}${CRUDPath}${path}/`;
+}
+
+async function getFetchErrors(
+	response: globalThis.Response,
+): Promise<readonly string[]> {
+	return Object.freeze(((await response.json()).errors as string[]) || []);
+}
+
+app.get(
+	`${CONFIG.CRUDPath}/create`,
+	async ({ ip, url }: Request, res: Response): Promise<void> => {
+		let errors: readonly string[];
+
+		try {
+			errors = await fetch(getFetchAddress("/create"), {
+				method: "POST",
+				headers: CONFIG.defaultFetchHeaders,
+			}).then(getFetchErrors);
+		} catch (err) {
+			throwAPIError({
+				ip,
+				url,
+				res,
+				errors: err as string[],
+			});
+			return;
+		}
+
+		if (errors.length > 0) throwAPIError({ ip, url, res, errors });
+		else {
+			const connection = await getNewConnection(),
+				{ error, data }: IReadQueryResult = await executeReadQuery(
+					connection,
+					'SHOW TABLES LIKE "Employees";',
+				);
 
 			if (typeof error !== "undefined")
 				throwAPIError({ ip, url, res, errors: [error] });
 			else if (typeof data !== "undefined")
 				serveAPIResponse({ ip, url, res, result: data });
-			else
-				throwAPIError({
-					ip,
-					url,
-					res,
-					errors: [CONFIG.errorCodes["MYSQL-1"]],
-				});
+			else throwMYSQL1Error({ ip, url, res });
 
-			connection.end();
+			await connection.end();
 		}
 	},
 );
+
+// READ
+app.get(
+	`${CONFIG.CRUDPath}/read`,
+	async ({ ip, url }: Request, res: Response): Promise<void> => {
+		const connection = await getNewConnection(),
+			{ data, error }: IReadQueryResult = await executeReadQuery(
+				connection,
+				"SELECT * FROM STUDENTS;",
+			);
+
+		if (typeof error !== "undefined")
+			throwAPIError({ ip, url, res, errors: [error] });
+		else if (typeof data !== "undefined")
+			serveAPIResponse({ ip, url, res, result: data });
+		else throwMYSQL1Error({ ip, url, res });
+
+		await connection.end();
+	},
+);
+
+// UPDATE
+app.patch(
+	`${CONFIG.CRUDPath}/update`,
+	async ({ ip, url, method }: Request, res: Response): Promise<void> => {
+		const connection: Connection = await getNewConnection(),
+			masculineNames: readonly string[] = Object.freeze([
+				"Marian",
+				"Antoni",
+				"Sławek",
+			]),
+			errors: readonly string[] = await executeNonRetrievalQueries(
+				connection,
+				[
+					`UPDATE Students SET Name = "${masculineNames[Math.trunc(Math.random() * masculineNames.length)]}" WHERE Id = 1;`,
+				],
+			);
+
+		if (errors.length > 0) throwAPIError({ ip, url, method, res, errors });
+		else serveAPIResponse({ ip, url, method, res, result: [] });
+
+		await connection.end();
+	},
+);
+
+async function getStudentsTableContents(): Promise<IReadQueryResult> {
+	let connection: Connection = await getNewConnection();
+	const studentsContentsQuery: string = "SELECT * FROM Students;",
+		contents: IReadQueryResult = await executeReadQuery(
+			connection,
+			studentsContentsQuery,
+		);
+
+	await connection.end();
+	return contents;
+}
+
+// UPDATE
+app.get(
+	`${CONFIG.CRUDPath}/update`,
+	async ({ ip, url }: Request, res: Response): Promise<void> => {
+		const { data, error }: IReadQueryResult =
+            await getStudentsTableContents();
+        if (error) {
+            throwAPIError({ ip, url, res, errors: [error] });
+            return;
+        }
+        else if (!data) {
+            throwMYSQL1Error({ ip, url, res });
+            return;
+        }
+
+		const errors: readonly string[] = await fetch(
+				getFetchAddress("/update"),
+				{
+					method: "PATCH",
+					headers: CONFIG.defaultFetchHeaders,
+				},
+			).then(getFetchErrors);
+
+		if (errors.length > 0) throwAPIError({ ip, url, res, errors });
+		else {
+			const after: IReadQueryResult = await getStudentsTableContents();
+
+			if (after.error)
+				throwAPIError({ ip, url, res, errors: [after.error] });
+			else if (after.data)
+				serveAPIResponse({
+					ip,
+					url,
+					res,
+					result: {
+						before: data,
+						after: after.data,
+					},
+				});
+            else
+                throwMYSQL1Error({ ip, url, res });
+		}
+	},
+);
+
+// DELETE
+app.delete(
+	`${CONFIG.CRUDPath}/delete`,
+	async ({ ip, url, method }: Request, res: Response) => {
+		const connection = await getNewConnection(),
+			errors: readonly string[] = await executeNonRetrievalQueries(
+				connection,
+				["DELETE FROM Students WHERE Id BETWEEN 2 AND 4;"],
+			);
+
+		if (errors.length > 0) throwAPIError({ ip, url, method, res, errors });
+		else serveAPIResponse({ ip, url, method, res, result: [] });
+	},
+);
+app.get(
+	`${CONFIG.CRUDPath}/delete`,
+	async ({ ip, url }: Request, res: Response): Promise<void> => {
+		const { data, error } = await getStudentsTableContents();
+        if (error) {
+            throwAPIError({ ip, url, res, errors: [error] });
+            return;
+        }
+        else if(!data)
+            throwMYSQL1Error({ ip, url, res });
+
+		const errors = await fetch(getFetchAddress("/delete"), {
+				method: "DELETE",
+				headers: CONFIG.defaultFetchHeaders,
+			}).then(getFetchErrors);
+
+        if (errors.length > 0) throwAPIError({ ip, url, res, errors});
+        else {
+            const after: IReadQueryResult = await getStudentsTableContents();
+
+			if (after.error)
+				throwAPIError({ ip, url, res, errors: [after.error] });
+			else if (after.data)
+				serveAPIResponse({
+					ip,
+					url,
+					res,
+					result: {
+						before: data,
+						after: after.data,
+					},
+				});
+            else
+                throwMYSQL1Error({ ip, url, res });
+        }
+	},
+);
+
+app.get("/read/:file", ({ip, url}: Request, res: Response): void => {
+    let text: string;
+    
+    let hasFailed: boolean = false;
+    fs.readFile(`${CONFIG.FSPath}/test.txt`, (err: NodeJS.ErrnoException | null, data) => {
+        if (err){
+            throwAPIError({ ip, url, res, errors: [err.]})
+        }
+    });
+})
 
 app.listen(CONFIG.port, (): void => {
 	const logLines: readonly string[] = Object.freeze([
@@ -492,6 +702,6 @@ app.listen(CONFIG.port, (): void => {
 		if (length > max) max = length;
 	});
 
-	console.log(`\n${"==== JNAMYSLAK-NODE.JS API ".padEnd(max, "=")}`);
+	console.log(`\n${"==== JNAMYSLAK-NODE.JS_API ".padEnd(max, "=")}`);
 	logLines.forEach((line: string): void => console.log(line));
 });

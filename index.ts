@@ -492,58 +492,58 @@ async function getFetchErrors(
 async function makeFetchRequest(
 	path: string,
 	method: string = "GET",
+	url: string,
+	res: Response,
+	ip?: string,
 ): Promise<void> {
-	return new Promise<void>(async (resolve, reject): Promise<void> => {
+	return new Promise(async (resolve, reject): Promise<void> => {
 		const { port, CRUDPath, defaultFetchHeaders }: IConfiguration = CONFIG;
 		await fetch(`http://127.0.0.1:${port}${CRUDPath}${path}/`, {
 			method,
 			headers: defaultFetchHeaders,
 		})
 			.then(getFetchErrors)
-			.then((errors: ErrorList): void =>
-				errors.length > 0 ? reject(errors) : resolve(),
-			)
-			.catch((err: Error) => reject(err));
+			.then((errors: ErrorList): void => {
+				if (errors.length > 0) {
+					throwAPIError({ ip, url, res, errors, method });
+					reject();
+				} else resolve();
+			})
+			.catch((err: Error): void => {
+				throwAPIError({
+					ip,
+					url,
+					res,
+					errors: Object.freeze([err.message]),
+					method,
+				});
+				reject();
+			});
 	});
 }
 app.get(
 	`${CONFIG.CRUDPath}/create`,
 	async ({ ip, url }: Request, res: Response): Promise<void> => {
-		await makeFetchRequest("/create", "POST");
-        let errors: ErrorList;
-        
-		try {
-			errors = await fetch(getFetchAddress("/create"), {
-				method: "POST",
-				headers: CONFIG.defaultFetchHeaders,
-			}).then(getFetchErrors);
-		} catch (err) {
-			console.log(err as Error);
-			throwAPIError({
-				ip,
-				url,
-				res,
-				errors: err,
-			});
-			return;
-		}
+		let requestFailed: boolean = false;
 
-		if (errors.length > 0) throwAPIError({ ip, url, res, errors });
-		else {
-			const connection = await getNewConnection(),
-				{ error, data }: IReadQueryResult = await executeReadQuery(
-					connection,
-					'SHOW TABLES LIKE "Employees";',
-				);
+		await makeFetchRequest("/create", "POST", url, res, ip).catch(() => {
+			requestFailed = true;
+		});
+		if (requestFailed) return;
 
-			if (typeof error !== "undefined")
-				throwAPIError({ ip, url, res, errors: [error] });
-			else if (typeof data !== "undefined")
-				serveAPIResponse({ ip, url, res, result: data });
-			else throwMYSQL1Error({ ip, url, res });
+		const connection = await getNewConnection(),
+			{ error, data }: IReadQueryResult = await executeReadQuery(
+				connection,
+				'SHOW TABLES LIKE "Employees";',
+			);
 
-			await connection.end();
-		}
+		if (typeof error !== "undefined")
+			throwAPIError({ ip, url, res, errors: [error] });
+		else if (typeof data !== "undefined")
+			serveAPIResponse({ ip, url, res, result: data });
+		else throwMYSQL1Error({ ip, url, res });
+
+		await connection.end();
 	},
 );
 

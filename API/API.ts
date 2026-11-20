@@ -1,5 +1,5 @@
 import type { Response } from "express";
-import { StatusCode, type IAPI200, type IAPI400 } from "./IAPIResponses";
+import { StatusCode, type IAPI200, type IAPI400 } from "./types";
 import getCurrentTimeString from "../Utils/Time";
 
 export interface IFunctionalAPIData {

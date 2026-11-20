@@ -22,7 +22,7 @@ import getCurrentTimeString from "./Utils/Time";
 interface IConfiguration {
 	port: number;
 	errorCodes: { [key: string]: string };
-    FileSystem: { path: string }
+	FileSystem: { path: string };
 	connectionCredentials: ConnectionOptions;
 	CRUDPath: string;
 	defaultFetchHeaders: RequestInit["headers"];
@@ -36,8 +36,8 @@ const app: Express = express(),
 				"executeReadQuery() has returned neither an error, nor the read data.",
 		},
 		FileSystem: {
-            path: "./FileSystem",
-        },
+			path: "./FileSystem",
+		},
 		connectionCredentials: {
 			host: "localhost",
 			user: "dbconn",
@@ -51,7 +51,8 @@ const app: Express = express(),
 		},
 	});
 
-function getActiveErrors(errorList: IError[]): readonly string[] {
+type ErrorList = readonly string[];
+function getActiveErrors(errorList: IError[]): ErrorList {
 	return Object.freeze(
 		errorList
 			.filter((error: IError) => error.predicate)
@@ -164,7 +165,7 @@ app.get("/search", ({ ip, url, query: { q } }: Request, res: Response): void =>
 app.get("/rectangle", ({ ip, url, query }: Request, res: Response): void => {
 	const a: number = Number.parseFloat(query.a?.toString() || ""),
 		b: number = Number.parseFloat(query.b?.toString() || ""),
-		errors: readonly string[] = getActiveErrors([
+		errors: ErrorList = getActiveErrors([
 			{
 				predicate: isNaN(a),
 				msg: "Parameter \'a\' is not a number!",
@@ -205,7 +206,7 @@ app.get(
 app.get(
 	"/login",
 	({ ip, url, query: { login, password } }: Request, res: Response): void => {
-		const errors: readonly string[] = getActiveErrors([
+		const errors: ErrorList = getActiveErrors([
 			{
 				predicate: typeof login === "undefined",
 				msg: "Login is required!",
@@ -263,7 +264,7 @@ app.get(
 			],
 			a = Number.parseFloat(params.a.toString()),
 			b = Number.parseFloat(params.b.toString()),
-			errors: readonly string[] = getActiveErrors([
+			errors: ErrorList = getActiveErrors([
 				{
 					predicate: !opTypes.includes(operacja.toString()),
 					msg: `Unimplemented operation request (${operacja})!`,
@@ -401,8 +402,8 @@ function parseMySQLError(
 
 async function executeNonRetrievalQueries(
 	connection: Connection,
-	queries: readonly string[],
-): Promise<readonly string[]> {
+	queries: ErrorList,
+): Promise<ErrorList> {
 	Object.freeze(queries);
 	const errors: string[] = [];
 
@@ -484,26 +485,45 @@ function getFetchAddress(path: string): string {
 
 async function getFetchErrors(
 	response: globalThis.Response,
-): Promise<readonly string[]> {
+): Promise<ErrorList> {
 	return Object.freeze(((await response.json()).errors as string[]) || []);
 }
 
+async function makeFetchRequest(
+	path: string,
+	method: string = "GET",
+): Promise<void> {
+	return new Promise<void>(async (resolve, reject): Promise<void> => {
+		const { port, CRUDPath, defaultFetchHeaders }: IConfiguration = CONFIG;
+		await fetch(`http://127.0.0.1:${port}${CRUDPath}${path}/`, {
+			method,
+			headers: defaultFetchHeaders,
+		})
+			.then(getFetchErrors)
+			.then((errors: ErrorList): void =>
+				errors.length > 0 ? reject(errors) : resolve(),
+			)
+			.catch((err: Error) => reject(err));
+	});
+}
 app.get(
 	`${CONFIG.CRUDPath}/create`,
 	async ({ ip, url }: Request, res: Response): Promise<void> => {
-		let errors: readonly string[];
-
+		await makeFetchRequest("/create", "POST");
+        let errors: ErrorList;
+        
 		try {
 			errors = await fetch(getFetchAddress("/create"), {
 				method: "POST",
 				headers: CONFIG.defaultFetchHeaders,
 			}).then(getFetchErrors);
 		} catch (err) {
+			console.log(err as Error);
 			throwAPIError({
 				ip,
 				url,
 				res,
-				errors: err as string[],
+				errors: err,
 			});
 			return;
 		}
@@ -583,27 +603,32 @@ async function getStudentsTableContents(): Promise<IReadQueryResult> {
 	return contents;
 }
 
+function isReadQueryValid(
+	url: string,
+	res: Response,
+	data?: Object[],
+	error?: string,
+	ip?: string,
+): boolean {
+	const dataIsNotSet: boolean = typeof data === "undefined";
+	if (error) throwAPIError({ ip, url, res, errors: [error] });
+	else if (dataIsNotSet) throwMYSQL1Error({ ip, url, res });
+
+	return !error && !dataIsNotSet;
+}
 // UPDATE
 app.get(
 	`${CONFIG.CRUDPath}/update`,
 	async ({ ip, url }: Request, res: Response): Promise<void> => {
 		const { data, error }: IReadQueryResult =
 			await getStudentsTableContents();
-		if (error) {
-			throwAPIError({ ip, url, res, errors: [error] });
-			return;
-		} else if (!data) {
-			throwMYSQL1Error({ ip, url, res });
-			return;
-		}
 
-		const errors: readonly string[] = await fetch(
-			getFetchAddress("/update"),
-			{
-				method: "PATCH",
-				headers: CONFIG.defaultFetchHeaders,
-			},
-		).then(getFetchErrors);
+		if (!isReadQueryValid(url, res, data, error, ip)) return;
+
+		const errors: ErrorList = await fetch(getFetchAddress("/update"), {
+			method: "PATCH",
+			headers: CONFIG.defaultFetchHeaders,
+		}).then(getFetchErrors);
 
 		if (errors.length > 0) throwAPIError({ ip, url, res, errors });
 		else {
@@ -631,10 +656,9 @@ app.delete(
 	`${CONFIG.CRUDPath}/delete`,
 	async ({ ip, url, method }: Request, res: Response) => {
 		const connection = await getNewConnection(),
-			errors: readonly string[] = await executeNonRetrievalQueries(
-				connection,
-				["DELETE FROM Students WHERE Id BETWEEN 2 AND 4;"],
-			);
+			errors: ErrorList = await executeNonRetrievalQueries(connection, [
+				"DELETE FROM Students WHERE Id BETWEEN 2 AND 4;",
+			]);
 
 		if (errors.length > 0) throwAPIError({ ip, url, method, res, errors });
 		else serveAPIResponse({ ip, url, method, res, result: [] });
@@ -684,48 +708,69 @@ function throwFileSystemError(
 
 type FileSystemError = NodeJS.ErrnoException | null;
 // /read/:file
-app.get("/read/:file", ({ ip, url, params: { file } }: Request, res: Response): void => {
-    const { FileSystem: {path} }: IConfiguration = CONFIG;
-	fs.readFile(
-		`${path}/${file}`,
-		{encoding: "utf-8"},
-		(err: FileSystemError, data) => {
-			if (err) throwFileSystemError({ ip, url, res }, err);
-			else serveAPIResponse({ ip, url, res, result: data.length > 0 ? data : null });
-		},
-	);
-});
+app.get(
+	"/read/:file",
+	({ ip, url, params: { file } }: Request, res: Response): void => {
+		const {
+			FileSystem: { path },
+		}: IConfiguration = CONFIG;
+		fs.readFile(
+			`${path}/${file}`,
+			{ encoding: "utf-8" },
+			(err: FileSystemError, data) => {
+				if (err) throwFileSystemError({ ip, url, res }, err);
+				else
+					serveAPIResponse({
+						ip,
+						url,
+						res,
+						result: data.length > 0 ? data : null,
+					});
+			},
+		);
+	},
+);
 
-app.get("/save/:file/:msg", ({ ip, url, params: { file, msg }, query: { forceSave }}: Request, res: Response): void => {
-    const { FileSystem: {path}}: IConfiguration = CONFIG;
-    let code: number = NaN,
-        hasFailed: boolean = false;
-    file = `${path}/${file}`;
+app.get(
+	"/save/:file/:msg",
+	(
+		{ ip, url, params: { file, msg }, query: { forceSave } }: Request,
+		res: Response,
+	): void => {
+		const {
+			FileSystem: { path },
+		}: IConfiguration = CONFIG;
+		let code: number = NaN,
+			hasFailed: boolean = false;
+		file = `${path}/${file}`;
 
-    const writeToFile: () => void = () => fs.writeFile(file, msg.toString(), "utf-8", (err: FileSystemError): void => {
-        if (err) {
-            throwFileSystemError({ip, url, res}, err);
-            hasFailed = true;
-        }
-    }),
-        fileDoesntExist = !fs.existsSync(file),
-        shouldOverwrite: boolean = !fileDoesntExist && forceSave?.toString() === "true";
+		const writeToFile: () => void = () =>
+				fs.writeFile(
+					file,
+					msg.toString(),
+					"utf-8",
+					(err: FileSystemError): void => {
+						if (err) {
+							throwFileSystemError({ ip, url, res }, err);
+							hasFailed = true;
+						}
+					},
+				),
+			fileDoesntExist = !fs.existsSync(file),
+			shouldOverwrite: boolean =
+				!fileDoesntExist && forceSave?.toString() === "true";
 
-    if (fileDoesntExist || shouldOverwrite){
-        if (fileDoesntExist)
-            code = 1;
-        else if (shouldOverwrite)
-            code = -1;
+		if (fileDoesntExist || shouldOverwrite) {
+			if (fileDoesntExist) code = 1;
+			else if (shouldOverwrite) code = -1;
 
-        writeToFile();
-        if(hasFailed)
-            return;
-    }
-    else
-        code = 0;
+			writeToFile();
+			if (hasFailed) return;
+		} else code = 0;
 
-    serveAPIResponse({ ip, url, res, result: code});
-});
+		serveAPIResponse({ ip, url, res, result: code });
+	},
+);
 
 app.listen(CONFIG.port, (): void => {
 	const logLines: readonly string[] = Object.freeze([

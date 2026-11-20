@@ -20,7 +20,7 @@ interface IUnspecialisedAPIProps extends IFullAPIData {
 function makeAPIResponse({
 	ip,
 	url,
-	method,
+	method = "GET",
 	res,
 	statusCode,
 	msg,
@@ -28,7 +28,6 @@ function makeAPIResponse({
 }: IUnspecialisedAPIProps): void {
 	res.status(statusCode).json(msg);
 
-	method = method || "GET";
 	const { length } = method,
 		targetMethodSegmentLength: number = 5,
 		startSpacePadding: number =

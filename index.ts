@@ -119,7 +119,7 @@ app.get(
 					products[j - 1] = temp;
 				}
 
-		reverse?.toString() && products.reverse();
+		if (reverse) products.reverse();
 
 		serveAPIResponse({ ip, url, res, result: products });
 	},
@@ -168,11 +168,11 @@ app.get("/rectangle", ({ ip, url, query }: Request, res: Response): void => {
 		errors: ErrorList = getActiveErrors([
 			{
 				predicate: isNaN(a),
-				msg: "Parameter \'a\' is not a number!",
+				msg: "Parameter 'a' is not a number!",
 			},
 			{
 				predicate: isNaN(b),
-				msg: "Parameter \'b\' is not a number!",
+				msg: "Parameter 'b' is not a number!",
 			},
 		]);
 
@@ -271,11 +271,11 @@ app.get(
 				},
 				{
 					predicate: isNaN(a),
-					msg: `Parameter \'a\' is not a number!`,
+					msg: `Parameter 'a' is not a number!`,
 				},
 				{
 					predicate: isNaN(b),
-					msg: `Parameter \'b\' is not a number!`,
+					msg: `Parameter 'b' is not a number!`,
 				},
 				{
 					predicate: operacja === "divide" && (a === 0 || b === 0),
@@ -423,7 +423,7 @@ async function executeNonRetrievalQueries(
 
 interface IReadQueryResult {
 	error?: string;
-	data?: Object[];
+	data?: object[];
 }
 async function executeReadQuery(
 	connection: Connection,
@@ -433,7 +433,7 @@ async function executeReadQuery(
 		return {
 			data: Object.values(
 				(await connection.query(query)) as RowDataPacket[][],
-			)[0] as Object[],
+			)[0] as object[],
 		};
 	} catch (err) {
 		return { error: parseMySQLError(err as QueryError) };
@@ -491,42 +491,38 @@ async function getFetchErrors(
 
 async function makeFetchRequest(
 	path: string,
-	method: string = "GET",
 	url: string,
 	res: Response,
 	ip?: string,
+	method: string = "GET",
 ): Promise<void> {
-	return new Promise(async (resolve, reject): Promise<void> => {
-		const { port, CRUDPath, defaultFetchHeaders }: IConfiguration = CONFIG;
-		await fetch(`http://127.0.0.1:${port}${CRUDPath}${path}/`, {
-			method,
-			headers: defaultFetchHeaders,
+	const { port, CRUDPath, defaultFetchHeaders }: IConfiguration = CONFIG;
+
+	return fetch(`http://127.0.0.1:${port}${CRUDPath}${path}/`, {
+		method,
+		headers: defaultFetchHeaders,
+	})
+		.then(getFetchErrors)
+		.then((errors: ErrorList): void => {
+			if (errors.length > 0)
+				throwAPIError({ ip, url, res, errors, method });
 		})
-			.then(getFetchErrors)
-			.then((errors: ErrorList): void => {
-				if (errors.length > 0) {
-					throwAPIError({ ip, url, res, errors, method });
-					reject();
-				} else resolve();
-			})
-			.catch((err: Error): void => {
-				throwAPIError({
-					ip,
-					url,
-					res,
-					errors: Object.freeze([err.message]),
-					method,
-				});
-				reject();
+		.catch((err: Error): void => {
+			throwAPIError({
+				ip,
+				url,
+				res,
+				errors: Object.freeze([err.message]),
+				method,
 			});
-	});
+		});
 }
 app.get(
 	`${CONFIG.CRUDPath}/create`,
 	async ({ ip, url }: Request, res: Response): Promise<void> => {
 		let requestFailed: boolean = false;
 
-		await makeFetchRequest("/create", "POST", url, res, ip).catch(() => {
+		await makeFetchRequest("/create", url, res, ip, "POST").catch(() => {
 			requestFailed = true;
 		});
 		if (requestFailed) return;
@@ -606,7 +602,7 @@ async function getStudentsTableContents(): Promise<IReadQueryResult> {
 function isReadQueryValid(
 	url: string,
 	res: Response,
-	data?: Object[],
+	data?: object[],
 	error?: string,
 	ip?: string,
 ): boolean {
@@ -616,39 +612,45 @@ function isReadQueryValid(
 
 	return !error && !dataIsNotSet;
 }
+
+async function presentStudentsTableComparison(
+	fetchPath: string,
+	method: string,
+	res: Response,
+	url: string,
+	ip?: string,
+): Promise<void> {
+	const { data, error }: IReadQueryResult = await getStudentsTableContents();
+
+	if (!isReadQueryValid(url, res, data, error, ip)) return;
+
+	let requestFailed: boolean = true;
+	await makeFetchRequest(fetchPath, url, res, ip, method).catch(() => {
+		requestFailed = true;
+	});
+	if (requestFailed) return;
+
+	const after: IReadQueryResult = await getStudentsTableContents();
+	if (!isReadQueryValid(url, res, data, error, ip)) return;
+	else if (after.error)
+		throwAPIError({ ip, url, res, errors: [after.error] });
+	else if (after.data)
+		serveAPIResponse({
+			ip,
+			url,
+			res,
+			result: {
+				before: data,
+				after: after.data,
+			},
+		});
+	else throwMYSQL1Error({ ip, url, res });
+}
 // UPDATE
 app.get(
 	`${CONFIG.CRUDPath}/update`,
-	async ({ ip, url }: Request, res: Response): Promise<void> => {
-		const { data, error }: IReadQueryResult =
-			await getStudentsTableContents();
-
-		if (!isReadQueryValid(url, res, data, error, ip)) return;
-
-		const errors: ErrorList = await fetch(getFetchAddress("/update"), {
-			method: "PATCH",
-			headers: CONFIG.defaultFetchHeaders,
-		}).then(getFetchErrors);
-
-		if (errors.length > 0) throwAPIError({ ip, url, res, errors });
-		else {
-			const after: IReadQueryResult = await getStudentsTableContents();
-
-			if (after.error)
-				throwAPIError({ ip, url, res, errors: [after.error] });
-			else if (after.data)
-				serveAPIResponse({
-					ip,
-					url,
-					res,
-					result: {
-						before: data,
-						after: after.data,
-					},
-				});
-			else throwMYSQL1Error({ ip, url, res });
-		}
-	},
+	async ({ ip, url }: Request, res: Response): Promise<void> =>
+		await presentStudentsTableComparison("/update", "PATCH", res, url, ip),
 );
 
 // DELETE
@@ -666,37 +668,8 @@ app.delete(
 );
 app.get(
 	`${CONFIG.CRUDPath}/delete`,
-	async ({ ip, url }: Request, res: Response): Promise<void> => {
-		const { data, error } = await getStudentsTableContents();
-		if (error) {
-			throwAPIError({ ip, url, res, errors: [error] });
-			return;
-		} else if (!data) throwMYSQL1Error({ ip, url, res });
-
-		const errors = await fetch(getFetchAddress("/delete"), {
-			method: "DELETE",
-			headers: CONFIG.defaultFetchHeaders,
-		}).then(getFetchErrors);
-
-		if (errors.length > 0) throwAPIError({ ip, url, res, errors });
-		else {
-			const after: IReadQueryResult = await getStudentsTableContents();
-
-			if (after.error)
-				throwAPIError({ ip, url, res, errors: [after.error] });
-			else if (after.data)
-				serveAPIResponse({
-					ip,
-					url,
-					res,
-					result: {
-						before: data,
-						after: after.data,
-					},
-				});
-			else throwMYSQL1Error({ ip, url, res });
-		}
-	},
+	async ({ ip, url }: Request, res: Response): Promise<void> =>
+		await presentStudentsTableComparison("/delete", "DELETE", res, url, ip),
 );
 
 function throwFileSystemError(

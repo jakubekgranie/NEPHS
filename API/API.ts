@@ -14,7 +14,7 @@ interface IFullAPIData extends IFunctionalAPIData {
 
 interface IUnspecialisedAPIProps extends IFullAPIData {
 	statusCode: StatusCode;
-	msg: Object;
+	msg: object;
 	logMsg: string;
 }
 function makeAPIResponse({

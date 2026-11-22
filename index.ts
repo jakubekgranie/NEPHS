@@ -498,7 +498,7 @@ async function makeFetchRequest(
 ): Promise<void> {
 	const { port, CRUDPath, defaultFetchHeaders }: IConfiguration = CONFIG;
 
-	return fetch(`http://127.0.0.1:${port}${CRUDPath}${path}/`, {
+	await fetch(`http://127.0.0.1:${port}${CRUDPath}${path}/`, {
 		method,
 		headers: defaultFetchHeaders,
 	})
@@ -507,12 +507,12 @@ async function makeFetchRequest(
 			if (errors.length > 0)
 				throwAPIError({ ip, url, res, errors, method });
 		})
-		.catch((err: Error): void => {
+		.catch(({ message }: Error): void => {
 			throwAPIError({
 				ip,
 				url,
 				res,
-				errors: Object.freeze([err.message]),
+				errors: Object.freeze([message]),
 				method,
 			});
 		});
@@ -520,8 +520,8 @@ async function makeFetchRequest(
 app.get(
 	`${CONFIG.CRUDPath}/create`,
 	async ({ ip, url }: Request, res: Response): Promise<void> => {
-		let requestFailed: boolean = false;
 
+		let requestFailed: boolean = false;
 		await makeFetchRequest("/create", url, res, ip, "POST").catch(() => {
 			requestFailed = true;
 		});
@@ -624,7 +624,7 @@ async function presentStudentsTableComparison(
 
 	if (!isReadQueryValid(url, res, data, error, ip)) return;
 
-	let requestFailed: boolean = true;
+	let requestFailed: boolean = false;
 	await makeFetchRequest(fetchPath, url, res, ip, method).catch(() => {
 		requestFailed = true;
 	});
@@ -634,7 +634,7 @@ async function presentStudentsTableComparison(
 	if (!isReadQueryValid(url, res, data, error, ip)) return;
 	else if (after.error)
 		throwAPIError({ ip, url, res, errors: [after.error] });
-	else if (after.data)
+	else if (after.data){
 		serveAPIResponse({
 			ip,
 			url,
@@ -644,7 +644,10 @@ async function presentStudentsTableComparison(
 				after: after.data,
 			},
 		});
+        return;
+    }
 	else throwMYSQL1Error({ ip, url, res });
+
 }
 // UPDATE
 app.get(
@@ -687,20 +690,25 @@ app.get(
 		const {
 			FileSystem: { path },
 		}: IConfiguration = CONFIG;
-		fs.readFile(
-			`${path}/${file}`,
-			{ encoding: "utf-8" },
-			(err: FileSystemError, data) => {
-				if (err) throwFileSystemError({ ip, url, res }, err);
-				else
-					serveAPIResponse({
-						ip,
-						url,
-						res,
-						result: data.length > 0 ? data : null,
-					});
-			},
-		);
+        try {
+            fs.readFile(
+                `${path}/${file}`,
+                { encoding: "utf-8" },
+                (err: FileSystemError, data) => {
+                    if (err) throwFileSystemError({ ip, url, res }, err);
+                    else
+                        serveAPIResponse({
+                            ip,
+                            url,
+                            res,
+                            result: data.length > 0 ? data : null,
+                        });
+                },
+            );
+        }
+        catch (err) {
+            const { message }: Error = err as Error;
+        }
 	},
 );
 

@@ -1,12 +1,6 @@
-import type { Response } from "express";
-import { StatusCode, type IAPI200, type IAPI400 } from "./types";
-import getCurrentTimeString from "../Utils/Time";
-
-export interface IFunctionalAPIData {
-	ip: string | undefined;
-	url: string;
-	res: Response;
-}
+import { StatusCode, type IAPI200, type IAPI400 } from "./API.types";
+import getCurrentTimeString from "../../shared/utils/time";
+import { IFunctionalAPIData } from "../../shared/types/common.types";
 
 interface IFullAPIData extends IFunctionalAPIData {
 	method?: string;

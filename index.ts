@@ -15,9 +15,9 @@ import {
 	type IFunctionalAPIData,
 	serveAPIResponse,
 	throwAPIError,
-} from "./API/API";
+} from "./src/features/API/APIService";
 import type IError from "./Interfaces/IError";
-import getCurrentTimeString from "./Utils/Time";
+import getCurrentTimeString from "./src/shared/utils/time";
 
 interface IConfiguration {
 	port: number;

@@ -1,0 +1,1 @@
+export type FileSystemError = NodeJS.ErrnoException | null;

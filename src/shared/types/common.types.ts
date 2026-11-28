@@ -1,5 +1,6 @@
 import type { Request, Response, RequestHandler } from "express";
 import type { ConnectionOptions } from "mysql2";
+import { Enumerable, EnumerableBase } from "./enumerables.types";
 
 export interface IFunctionalAPIData {
 	ip: string | undefined;
@@ -18,10 +19,6 @@ export interface IEnvironmentConfiguration {
 
 export type ErrorList = readonly string[];
 
-type EnumerableValues = number | string;
-export type EnumerableBase<T extends EnumerableValues> = { [key: string]: T }
-export type Enumerable<T extends EnumerableValues> = EnumerableBase<T>[string];
-
 export const HTTPMethods: EnumerableBase<string> = Object.freeze({
     GET: "GET",
     POST: "POST",
@@ -30,7 +27,7 @@ export const HTTPMethods: EnumerableBase<string> = Object.freeze({
     DELETE: "DELETE"
 });
 
-export interface IServerModule {
+export interface IAppModule {
 	id: number;
 	name: string;
 	routeSet: readonly {

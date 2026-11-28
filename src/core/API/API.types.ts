@@ -1,4 +1,6 @@
-import { IFunctionalAPIData, Enumerable, EnumerableBase } from "../../shared/types/common.types";
+import { IFunctionalAPIData } from "../../shared/types/common.types";
+import { Enumerable } from "../../shared/types/enumerables.types";
+import { EnumerableBase } from "../../shared/types/enumerables.types";
 
 export const StatusCode: EnumerableBase<number> = Object.freeze({
 	OK: 200,

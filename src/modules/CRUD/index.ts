@@ -2,12 +2,12 @@ import { json } from "express";
 import { type Connection } from "mysql2/promise";
 import { env } from "../../core/config/env";
 import {
-	EnumerableBase,
 	type ErrorList,
 	HTTPMethods,
 	IEnvironmentConfiguration,
-	IServerModule,
+	IAppModule,
 } from "../../shared/types/common.types";
+import { EnumerableBase } from "../../shared/types/enumerables.types";
 import { IReadQueryResult } from "./types/CRUD.types";
 import {
 	executeNonRetrievalQueries,
@@ -27,7 +27,7 @@ const { CRUDPath }: IEnvironmentConfiguration = env,
 		delete: `${CRUDPath}/delete`,
 	});
 
-export const CRUD: IServerModule = {
+export const CRUD: IAppModule = {
 	id: 1,
 	name: "CRUD",
 	routeSet: Object.freeze([

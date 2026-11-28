@@ -1,0 +1,79 @@
+import { IAppModule } from "../../shared/types/common.types";
+import type { IEnvironmentConfiguration } from "../../shared/types/common.types";
+import { env } from "../../core/config/env";
+import fs from "node:fs";
+import type { FileSystemError } from "./types/fileManipulation.types";
+import { throwFileSystemError } from "./utils/fileSystem";
+import { serveAPIResponse } from "../../core/API/API";
+
+export const fileManipulation: IAppModule = {
+	id: 2,
+	name: "FileManipulation",
+	routeSet: Object.freeze([
+		{
+			path: "/read/:file",
+			executable: ({ ip, url, params: { file } }, res) => {
+				const {
+					FileSystem: { path },
+				}: IEnvironmentConfiguration = env;
+				try {
+					fs.readFile(
+						`${path}/${file}`,
+						{ encoding: "utf-8" },
+						(err: FileSystemError, data) => {
+							if (err)
+								throwFileSystemError({ ip, url, res }, err);
+							else
+								serveAPIResponse({
+									ip,
+									url,
+									res,
+									result: data.length > 0 ? data : null,
+								});
+						},
+					);
+				} catch (err) {
+					const { message }: Error = err as Error; // fixme
+				}
+			},
+		},
+		{
+			path: "/save/:file/:msg",
+			executable: (
+				{ ip, url, params: { file, msg }, query: { forceSave } },
+				res,
+			) => {
+				const {
+					FileSystem: { path },
+				}: IEnvironmentConfiguration = env;
+				let code: number = NaN,
+					hasFailed: boolean = false;
+				const filePath = `${path}/${file}`,
+					fileDoesntExist = !fs.existsSync(filePath),
+					shouldOverwrite: boolean =
+						!fileDoesntExist && forceSave?.toString() === "true";
+
+				if (fileDoesntExist || shouldOverwrite) {
+					if (fileDoesntExist) code = 1;
+					else if (shouldOverwrite) code = -1;
+
+					fs.writeFile(
+						filePath,
+						msg.toString(),
+						"utf-8",
+						(err: FileSystemError): void => {
+							if (err) {
+								throwFileSystemError({ ip, url, res }, err);
+								hasFailed = true;
+							}
+						},
+					);
+
+					if (hasFailed) return;
+				} else code = 0;
+
+				serveAPIResponse({ ip, url, res, result: code });
+			},
+		},
+	]),
+};

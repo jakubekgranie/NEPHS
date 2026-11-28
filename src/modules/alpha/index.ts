@@ -1,10 +1,11 @@
 import { serveAPIResponse, throwAPIError } from "../../core/API/API";
-import { type ErrorList, type IServerModule, type Enumerable, HTTPMethods } from "../../shared/types/common.types";
+import { type ErrorList, type IAppModule, HTTPMethods } from "../../shared/types/common.types";
 import getActiveErrors from "./utils/errorParsing";
+import type { Enumerable } from "../../shared/types/enumerables.types";
 
-export const alpha: IServerModule = {
+export const alpha: IAppModule = {
 	id: 0,
-	name: "ALPHA",
+	name: "Alpha",
 	routeSet: Object.freeze([
 		{
 			path: "/",

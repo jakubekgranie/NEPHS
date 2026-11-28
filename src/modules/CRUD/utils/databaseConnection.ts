@@ -1,15 +1,16 @@
+import { Response } from "express";
 import type { QueryError, RowDataPacket } from "mysql2";
 import { createConnection, type Connection } from "mysql2/promise";
-import type { ErrorList, Enumerable } from "../../../shared/types/common.types";
-import type { IReadQueryResult } from "../types/CRUD.types";
-import { env } from "../../../core/config/env";
 import { serveAPIResponse, throwAPIError } from "../../../core/API/API";
+import { env } from "../../../core/config/env";
+import type { ErrorList } from "../../../shared/types/common.types";
 import {
-	IFunctionalAPIData,
-	IEnvironmentConfiguration,
-	HTTPMethods,
+    HTTPMethods,
+    IEnvironmentConfiguration,
+    IFunctionalAPIData,
 } from "../../../shared/types/common.types";
-import { Response } from "express";
+import type { Enumerable } from "../../../shared/types/enumerables.types";
+import type { IReadQueryResult } from "../types/CRUD.types";
 
 function parseMySQLError(
 	{ code, fatal, message }: QueryError,
@@ -96,59 +97,65 @@ export async function makeFetchRequest(
 				method,
 			});
 		});
-}export async function getStudentsTableContents(): Promise<IReadQueryResult> {
-    let connection: Connection = await getNewConnection();
-    const studentsContentsQuery: string = "SELECT * FROM Students;", contents: IReadQueryResult = await executeReadQuery(
-        connection,
-        studentsContentsQuery
-    );
-
-    await connection.end();
-    return contents;
 }
+
+export async function getStudentsTableContents(): Promise<IReadQueryResult> {
+	let connection: Connection = await getNewConnection();
+	const studentsContentsQuery: string = "SELECT * FROM Students;",
+		contents: IReadQueryResult = await executeReadQuery(
+			connection,
+			studentsContentsQuery,
+		);
+
+	await connection.end();
+	return contents;
+}
+
 export function isReadQueryValid(
-    url: string,
-    res: Response,
-    data?: object[],
-    error?: string,
-    ip?: string): boolean {
-    const dataIsNotSet: boolean = typeof data === "undefined";
-    if (error) throwAPIError({ ip, url, res, errors: [error] });
-    else if (dataIsNotSet) throwMYSQL1Error({ ip, url, res });
+	url: string,
+	res: Response,
+	data?: object[],
+	error?: string,
+	ip?: string,
+): boolean {
+	const dataIsNotSet: boolean = typeof data === "undefined";
+	if (error) throwAPIError({ ip, url, res, errors: [error] });
+	else if (dataIsNotSet) throwMYSQL1Error({ ip, url, res });
 
-    return !error && !dataIsNotSet;
+	return !error && !dataIsNotSet;
 }
+
 export async function presentStudentsTableComparison(
-    fetchPath: string,
-    method: Enumerable<string>,
-    res: Response,
-    url: string,
-    ip?: string): Promise<void> {
-    const { data, error }: IReadQueryResult = await getStudentsTableContents();
+	fetchPath: string,
+	method: Enumerable<string>,
+	res: Response,
+	url: string,
+	ip?: string,
+): Promise<void> {
+	const { data, error }: IReadQueryResult = await getStudentsTableContents();
 
-    if (!isReadQueryValid(url, res, data, error, ip)) return;
+	if (!isReadQueryValid(url, res, data, error, ip)) return;
 
-    let requestFailed: boolean = false;
-    await makeFetchRequest(fetchPath, url, res, ip, method).catch(() => {
-        requestFailed = true;
-    });
-    if (requestFailed) return;
+	let requestFailed: boolean = false;
+	await makeFetchRequest(fetchPath, url, res, ip, method).catch(() => {
+		requestFailed = true;
+	});
+	if (requestFailed) return;
 
-    const after: IReadQueryResult = await getStudentsTableContents();
-    if (!isReadQueryValid(url, res, data, error, ip)) return;
-    else if (after.error)
-        throwAPIError({ ip, url, res, errors: [after.error] });
-    else if (after.data) {
-        serveAPIResponse({
-            ip,
-            url,
-            res,
-            result: {
-                before: data,
-                after: after.data,
-            },
-        });
-        return;
-    } else throwMYSQL1Error({ ip, url, res });
+	const after: IReadQueryResult = await getStudentsTableContents();
+	if (!isReadQueryValid(url, res, data, error, ip)) return;
+	else if (after.error)
+		throwAPIError({ ip, url, res, errors: [after.error] });
+	else if (after.data) {
+		serveAPIResponse({
+			ip,
+			url,
+			res,
+			result: {
+				before: data,
+				after: after.data,
+			},
+		});
+		return;
+	} else throwMYSQL1Error({ ip, url, res });
 }
-

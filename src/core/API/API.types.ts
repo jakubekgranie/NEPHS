@@ -10,10 +10,8 @@ export interface IFullAPIData extends IFunctionalAPIData {
 	method?: string;
 }
 
-type Enumerable<T extends object> = (T)[keyof T];
-
 export interface IUnspecialisedAPIProps extends IFullAPIData {
-	statusCode: Enumerable<StatusCode>;
+	statusCode: StatusCode[keyof StatusCode];
 	msg: object;
 	logMsg: string;
 }

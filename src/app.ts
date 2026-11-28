@@ -5,22 +5,23 @@ import {
 	createConnection,
 	type Connection,
 } from "mysql2/promise";
+
 import type {
 	QueryError,
 	RowDataPacket,
-} from "./node_modules/mysql2/typings/mysql/index";
+} from "../node_modules/mysql2/typings/mysql/index";
 
-import type {IEnvironmentConfiguration, IFunctionalAPIData} from "./src/shared/types/common.types";
+import type {IEnvironmentConfiguration, IFunctionalAPIData} from "./shared/types/common.types";
 import {
 	serveAPIResponse,
 	throwAPIError,
-} from "./src/core/API/API";
+} from "./core/API/API";
 
-import type IError from "./Interfaces/IError";
+import type IError from "../Interfaces/IError";
 
-import getCurrentTimeString from "./src/shared/utils/time";
+import getCurrentTimeString from "./shared/utils/time";
 
-import { env } from "./src/core/config/env";
+import { env } from "./core/config/env";
 
 const app: Express = express();
 

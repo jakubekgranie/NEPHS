@@ -1,5 +1,10 @@
-import { IAPIErrorProps, IAPISuccessProps, IUnspecialisedAPIProps, StatusCode } from "./API.types";
 import getCurrentTimeString from "../../shared/utils/time";
+import {
+    IAPIErrorProps,
+    IAPISuccessProps,
+    IUnspecialisedAPIProps,
+    StatusCode,
+} from "./API.types";
 
 function makeAPIResponse({
 	ip,

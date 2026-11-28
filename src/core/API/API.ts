@@ -1,16 +1,6 @@
-import { StatusCode, type IAPI200, type IAPI400 } from "./API.types";
+import { IAPIErrorProps, IAPISuccessProps, IUnspecialisedAPIProps, StatusCode } from "./API.types";
 import getCurrentTimeString from "../../shared/utils/time";
-import { IFunctionalAPIData } from "../../shared/types/common.types";
 
-interface IFullAPIData extends IFunctionalAPIData {
-	method?: string;
-}
-
-interface IUnspecialisedAPIProps extends IFullAPIData {
-	statusCode: StatusCode;
-	msg: object;
-	logMsg: string;
-}
 function makeAPIResponse({
 	ip,
 	url,
@@ -31,7 +21,6 @@ function makeAPIResponse({
 	);
 }
 
-interface IAPISuccessProps extends IFullAPIData, IAPI200 {}
 export function serveAPIResponse({
 	ip,
 	url,
@@ -50,7 +39,6 @@ export function serveAPIResponse({
 	});
 }
 
-interface IAPIErrorProps extends IFullAPIData, IAPI400 {}
 export function throwAPIError({
 	ip,
 	url,

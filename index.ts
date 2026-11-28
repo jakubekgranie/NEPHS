@@ -4,52 +4,25 @@ import fs from "node:fs";
 import {
 	createConnection,
 	type Connection,
-	type ConnectionOptions,
 } from "mysql2/promise";
 import type {
 	QueryError,
 	RowDataPacket,
 } from "./node_modules/mysql2/typings/mysql/index";
 
+import type {IEnvironmentConfiguration, IFunctionalAPIData} from "./src/shared/types/common.types";
 import {
-	type IFunctionalAPIData,
 	serveAPIResponse,
 	throwAPIError,
-} from "./src/features/API/APIService";
+} from "./src/core/API/API";
+
 import type IError from "./Interfaces/IError";
+
 import getCurrentTimeString from "./src/shared/utils/time";
 
-interface IConfiguration {
-	port: number;
-	errorCodes: { [key: string]: string };
-	FileSystem: { path: string };
-	connectionCredentials: ConnectionOptions;
-	CRUDPath: string;
-	defaultFetchHeaders: RequestInit["headers"];
-}
-const app: Express = express(),
-	CONFIG: IConfiguration = Object.freeze({
-		port: 8080,
-		errorCodes: {
-			"MYSQL-0": "An unknown MySQL2 error has occurred.",
-			"MYSQL-1":
-				"executeReadQuery() has returned neither an error, nor the read data.",
-		},
-		FileSystem: {
-			path: "./FileSystem",
-		},
-		connectionCredentials: {
-			host: "localhost",
-			user: "dbconn",
-			database: "school",
-			password: "root",
-			multipleStatements: false,
-		},
-		CRUDPath: "/database/school",
-		defaultFetchHeaders: {
-			"Content-type": "application/json;charset=UTF-8",
-		},
-	});
+import { env } from "./src/core/config/env";
+
+const app: Express = express();
 
 type ErrorList = readonly string[];
 function getActiveErrors(errorList: IError[]): ErrorList {
@@ -441,12 +414,12 @@ async function executeReadQuery(
 }
 
 async function getNewConnection(): Promise<Connection> {
-	return await createConnection(CONFIG.connectionCredentials);
+	return await createConnection(env.connectionCredentials);
 }
 
 // CREATE
 app.post(
-	`${CONFIG.CRUDPath}/create`,
+	`${env.CRUDPath}/create`,
 	express.json(),
 	async ({ ip, url, method }: Request, res: Response): Promise<void> => {
 		const connection: Connection = await getNewConnection(),
@@ -475,11 +448,11 @@ app.post(
 	},
 );
 function throwMYSQL1Error({ ip, url, res }: IFunctionalAPIData): void {
-	throwAPIError({ ip, url, res, errors: [CONFIG.errorCodes["MYSQL-1"]] });
+	throwAPIError({ ip, url, res, errors: [env.errorCodes["MYSQL-1"]] });
 }
 
 function getFetchAddress(path: string): string {
-	const { port, CRUDPath }: IConfiguration = CONFIG;
+	const { port, CRUDPath }: IEnvironmentConfiguration = env;
 	return `http://127.0.0.1:${port}${CRUDPath}${path}/`;
 }
 
@@ -496,7 +469,7 @@ async function makeFetchRequest(
 	ip?: string,
 	method: string = "GET",
 ): Promise<void> {
-	const { port, CRUDPath, defaultFetchHeaders }: IConfiguration = CONFIG;
+	const { port, CRUDPath, defaultFetchHeaders }: IEnvironmentConfiguration = env;
 
 	await fetch(`http://127.0.0.1:${port}${CRUDPath}${path}/`, {
 		method,
@@ -518,7 +491,7 @@ async function makeFetchRequest(
 		});
 }
 app.get(
-	`${CONFIG.CRUDPath}/create`,
+	`${env.CRUDPath}/create`,
 	async ({ ip, url }: Request, res: Response): Promise<void> => {
 
 		let requestFailed: boolean = false;
@@ -545,7 +518,7 @@ app.get(
 
 // READ
 app.get(
-	`${CONFIG.CRUDPath}/read`,
+	`${env.CRUDPath}/read`,
 	async ({ ip, url }: Request, res: Response): Promise<void> => {
 		const connection = await getNewConnection(),
 			{ data, error }: IReadQueryResult = await executeReadQuery(
@@ -565,7 +538,7 @@ app.get(
 
 // UPDATE
 app.patch(
-	`${CONFIG.CRUDPath}/update`,
+	`${env.CRUDPath}/update`,
 	async ({ ip, url, method }: Request, res: Response): Promise<void> => {
 		const connection: Connection = await getNewConnection(),
 			masculineNames: readonly string[] = Object.freeze([
@@ -651,14 +624,14 @@ async function presentStudentsTableComparison(
 }
 // UPDATE
 app.get(
-	`${CONFIG.CRUDPath}/update`,
+	`${env.CRUDPath}/update`,
 	async ({ ip, url }: Request, res: Response): Promise<void> =>
 		await presentStudentsTableComparison("/update", "PATCH", res, url, ip),
 );
 
 // DELETE
 app.delete(
-	`${CONFIG.CRUDPath}/delete`,
+	`${env.CRUDPath}/delete`,
 	async ({ ip, url, method }: Request, res: Response) => {
 		const connection = await getNewConnection(),
 			errors: ErrorList = await executeNonRetrievalQueries(connection, [
@@ -670,7 +643,7 @@ app.delete(
 	},
 );
 app.get(
-	`${CONFIG.CRUDPath}/delete`,
+	`${env.CRUDPath}/delete`,
 	async ({ ip, url }: Request, res: Response): Promise<void> =>
 		await presentStudentsTableComparison("/delete", "DELETE", res, url, ip),
 );
@@ -689,7 +662,7 @@ app.get(
 	({ ip, url, params: { file } }: Request, res: Response): void => {
 		const {
 			FileSystem: { path },
-		}: IConfiguration = CONFIG;
+		}: IEnvironmentConfiguration = env;
         try {
             fs.readFile(
                 `${path}/${file}`,
@@ -720,7 +693,7 @@ app.get(
 	): void => {
 		const {
 			FileSystem: { path },
-		}: IConfiguration = CONFIG;
+		}: IEnvironmentConfiguration = env;
 		let code: number = NaN,
 			hasFailed: boolean = false;
 		file = `${path}/${file}`;
@@ -753,9 +726,9 @@ app.get(
 	},
 );
 
-app.listen(CONFIG.port, (): void => {
+app.listen(env.port, (): void => {
 	const logLines: readonly string[] = Object.freeze([
-		`Server is running @ http://localhost:${CONFIG.port}`,
+		`Server is running @ http://localhost:${env.port}`,
 		getCurrentTimeString(),
 		"",
 		"Server logs:",

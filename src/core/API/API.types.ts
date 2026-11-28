@@ -1,7 +1,6 @@
-import { IFunctionalAPIData } from "../../shared/types/common.types";
+import { IFunctionalAPIData, Enumerable, EnumerableBase } from "../../shared/types/common.types";
 
-type StatusCode = { [key: string]: number }
-export const StatusCode: StatusCode = Object.freeze({
+export const StatusCode: EnumerableBase<number> = Object.freeze({
 	OK: 200,
 	BadRequest: 400,
 });
@@ -11,7 +10,7 @@ export interface IFullAPIData extends IFunctionalAPIData {
 }
 
 export interface IUnspecialisedAPIProps extends IFullAPIData {
-	statusCode: StatusCode[keyof StatusCode];
+	statusCode: Enumerable<number>;
 	msg: object;
 	logMsg: string;
 }

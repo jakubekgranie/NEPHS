@@ -1,0 +1,179 @@
+import { json } from "express";
+import { type Connection } from "mysql2/promise";
+import { env } from "../../core/config/env";
+import {
+	EnumerableBase,
+	type ErrorList,
+	HTTPMethods,
+	IEnvironmentConfiguration,
+	IServerModule,
+} from "../../shared/types/common.types";
+import { IReadQueryResult } from "./types/CRUD.types";
+import {
+	executeNonRetrievalQueries,
+	executeReadQuery,
+	getNewConnection,
+	makeFetchRequest,
+	presentStudentsTableComparison,
+	throwMYSQL1Error,
+} from "./utils/databaseConnection";
+import { serveAPIResponse, throwAPIError } from "../../core/API/API";
+
+const { CRUDPath }: IEnvironmentConfiguration = env,
+	CRUDPaths: EnumerableBase<string> = Object.freeze({
+		create: `${CRUDPath}/create`,
+		read: `${CRUDPath}/read`,
+		update: `${CRUDPath}/update`,
+		delete: `${CRUDPath}/delete`,
+	});
+
+export const CRUD: IServerModule = {
+	id: 1,
+	name: "CRUD",
+	routeSet: Object.freeze([
+		// CREATE
+		{
+			path: CRUDPaths.create,
+			method: HTTPMethods.POST,
+			middleware: json(),
+			executable: async ({ ip, url, method }, res) => {
+				const connection: Connection = await getNewConnection(),
+					errors = await executeNonRetrievalQueries(connection, [
+						"DROP TABLE IF EXISTS Employees;",
+						"CREATE TABLE Employees(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY);",
+					]);
+				await connection.end();
+
+				if (errors.length === 0)
+					serveAPIResponse({
+						ip,
+						url,
+						method,
+						res,
+						result: [],
+					});
+				else
+					throwAPIError({
+						ip,
+						url,
+						method,
+						res,
+						errors,
+					});
+			},
+		},
+		{
+			path: CRUDPaths.create,
+			executable: async ({ ip, url }, res) => {
+				let requestFailed: boolean = false;
+				await makeFetchRequest(
+					"/create",
+					url,
+					res,
+					ip,
+					HTTPMethods.POST,
+				).catch(() => {
+					requestFailed = true;
+				});
+				if (requestFailed) return;
+
+				const connection = await getNewConnection(),
+					{ error, data }: IReadQueryResult = await executeReadQuery(
+						connection,
+						'SHOW TABLES LIKE "Employees";',
+					);
+
+				if (typeof error !== "undefined")
+					throwAPIError({ ip, url, res, errors: [error] });
+				else if (typeof data !== "undefined")
+					serveAPIResponse({ ip, url, res, result: data });
+				else throwMYSQL1Error({ ip, url, res });
+
+				await connection.end();
+			},
+		},
+
+		// READ
+		{
+			path: CRUDPaths.read,
+			executable: async ({ ip, url }, res) => {
+				const connection = await getNewConnection(),
+					{ data, error }: IReadQueryResult = await executeReadQuery(
+						connection,
+						"SELECT * FROM STUDENTS;",
+					);
+
+				if (typeof error !== "undefined")
+					throwAPIError({ ip, url, res, errors: [error] });
+				else if (typeof data !== "undefined")
+					serveAPIResponse({ ip, url, res, result: data });
+				else throwMYSQL1Error({ ip, url, res });
+
+				await connection.end();
+			},
+		},
+
+		// UPDATE
+		{
+			path: CRUDPaths.update,
+			method: HTTPMethods.PATCH,
+			executable: async ({ ip, url, method }, res) => {
+				const connection: Connection = await getNewConnection(),
+					masculineNames: readonly string[] = Object.freeze([
+						"Marian",
+						"Antoni",
+						"Sławek",
+					]),
+					errors: readonly string[] =
+						await executeNonRetrievalQueries(connection, [
+							`UPDATE Students SET Name = "${masculineNames[Math.trunc(Math.random() * masculineNames.length)]}" WHERE Id = 1;`,
+						]);
+
+				if (errors.length > 0)
+					throwAPIError({ ip, url, method, res, errors });
+				else serveAPIResponse({ ip, url, method, res, result: [] });
+
+				await connection.end();
+			},
+		},
+		{
+			path: CRUDPaths.update,
+			executable: async ({ ip, url }, res) =>
+				await presentStudentsTableComparison(
+					"/update",
+					HTTPMethods.PATCH,
+					res,
+					url,
+					ip,
+				),
+		},
+
+		// DELETE
+		{
+			path: CRUDPaths.delete,
+			method: HTTPMethods.DELETE,
+			executable: async ({ ip, url, method }, res) => {
+				const connection = await getNewConnection(),
+					errors: ErrorList = await executeNonRetrievalQueries(
+						connection,
+						["DELETE FROM Students WHERE Id BETWEEN 2 AND 4;"],
+					);
+
+				if (errors.length > 0)
+					throwAPIError({ ip, url, method, res, errors });
+				else serveAPIResponse({ ip, url, method, res, result: [] });
+			},
+		},
+		{
+			path: CRUDPaths.delete,
+			executable: async ({ ip, url }, res) =>
+				await presentStudentsTableComparison(
+					"/delete",
+					"DELETE",
+					res,
+					url,
+					ip,
+				),
+		},
+	]),
+};

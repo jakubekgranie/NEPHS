@@ -1,5 +1,5 @@
 import { serveAPIResponse, throwAPIError } from "../../core/API/API";
-import type { ErrorList, IServerModule } from "../../shared/types/common.types";
+import { type ErrorList, type IServerModule, type Enumerable, HTTPMethods } from "../../shared/types/common.types";
 import getActiveErrors from "./utils/errorParsing";
 
 export const alpha: IServerModule = {
@@ -8,6 +8,7 @@ export const alpha: IServerModule = {
 	routeSet: Object.freeze([
 		{
 			path: "/",
+            method: HTTPMethods.GET,
 			executable: ({ ip, url }, res) =>
 				serveAPIResponse({
 					ip,
@@ -19,6 +20,7 @@ export const alpha: IServerModule = {
 		{
 			// /uczen/:imie
 			path: "/pupil/:name",
+            method: HTTPMethods.GET,
 			executable: ({ ip, url, params: { name } }, res) =>
 				serveAPIResponse({ ip, url, res, result: `Welcome, ${name}!` }),
 		},

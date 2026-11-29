@@ -1,23 +1,23 @@
 import { Response } from "express";
 import {
-    QueryError,
-    RowDataPacket,
-    createConnection,
-    type Connection,
+	QueryError,
+	RowDataPacket,
+	createConnection,
+	type Connection,
 } from "mysql2/promise";
 
 import {
-    serveAPIResponse,
-    throwAPIError,
-    throwISEError,
+	serveAPIResponse,
+	throwAPIError,
+	throwISEError,
 } from "../../../core/API/API";
 import { env } from "../../../core/config/env";
 
 import type { ErrorList } from "../../../shared/types/common.types";
 import {
-    HTTPMethods,
-    IEnvironmentConfiguration,
-    IFunctionalAPIData,
+	HTTPMethods,
+	IEnvironmentConfiguration,
+	IFunctionalAPIData,
 } from "../../../shared/types/common.types";
 import type { Enumerable } from "../../../shared/types/enumerables.types";
 
@@ -94,25 +94,23 @@ export async function makeFetchRequest(
 ): Promise<void> {
 	const { port, CRUDPath, defaultFetchHeaders }: IEnvironmentConfiguration =
 		env;
-
-	await fetch(`http://127.0.0.1:${port}${CRUDPath}${path}/`, {
-		method,
-		headers: defaultFetchHeaders,
-	})
-		.then(getFetchErrors)
-		.then((errors: ErrorList): void => {
-			if (errors.length > 0)
-				throwAPIError({ ip, url, res, errors, method });
-		})
-		.catch(({ message }: Error): void => {
-			throwAPIError({
-				ip,
-				url,
-				res,
-				errors: Object.freeze([message]),
+	try {
+		const errors = await getFetchErrors(
+			await fetch(`http://127.0.0.1:${port}${CRUDPath}${path}/`, {
 				method,
-			});
+				headers: defaultFetchHeaders,
+			}),
+		);
+		if (errors.length > 0) throwISEError({ ip, url, res, errors, method });
+	} catch (error: any) {
+		throwISEError({
+			ip,
+			url,
+			res,
+			errors: Object.freeze([(error as Error).message]),
+			method,
 		});
+	}
 }
 
 export async function getStudentsTableContents(): Promise<IReadQueryResult> {

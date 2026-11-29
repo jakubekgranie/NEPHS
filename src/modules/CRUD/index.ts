@@ -68,18 +68,17 @@ export const CRUD: IAppModule = {
 		{
 			path: CRUDPaths.create,
 			executable: async ({ ip, url }, res) => {
-				let requestFailed: boolean = false;
 				await makeFetchRequest(
 					"/create",
 					url,
 					res,
 					ip,
 					HTTPMethods.POST,
-				).catch(() => {
-					requestFailed = true;
-				});
-				if (requestFailed) return;
+				);
 
+                if(res.headersSent)
+                    return;
+                
 				const connection = await getNewConnection(),
 					{ error, data }: IReadQueryResult = await executeReadQuery(
 						connection,

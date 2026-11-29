@@ -18,17 +18,18 @@ const { port } = env,
 
 app.listen(port, (): void => {
 	console.clear();
+	console.log();
 
 	const startupLogs: string[] = [
 			"NEPHS",
 			"Node.js Educational Project Host Server",
+			"by starstruckjacob",
 			"",
 			`Started at: ${getCurrentTimeString()}`,
 			"",
 			"Loaded modules:",
 		],
-		usedIds: Set<number> = new Set(),
-		addLogLine: (line: string) => void = (line) => startupLogs.push(line);
+		usedIds: Set<number> = new Set();
 
 	interface IRouteLog {
 		path: string;
@@ -49,7 +50,7 @@ app.listen(port, (): void => {
 			else throw new Error("[MOD_ID] A duplicate module ID was found!");
 
 			["", `• [${id}] ${name}:`, "│"].forEach((line: string = "") =>
-				addLogLine(line),
+				startupLogs.push(line),
 			);
 
 			moduleRouteLogs = { maxLength: 0, maxMethodLength: 3, logs: [] };
@@ -114,12 +115,29 @@ app.listen(port, (): void => {
 				moduleRouteLogs;
 
 			logs.forEach(({ path, method, textVariableLength }: IRouteLog) =>
-				addLogLine(
+				startupLogs.push(
 					`╰ Installed "${path}"${" ".repeat(Math.max(0, maxLength - textVariableLength - maxMethodLength + 3) + 2)}[${method}]`,
 				),
 			);
 		},
 	);
 
-	startupLogs.forEach((line: string): void => console.log(line));
+	let maxLength = 0;
+	startupLogs.forEach(({ length }: string) => {
+		if (length > maxLength) maxLength = length;
+	});
+
+	const horizontalBorderLine: string = "─".repeat(maxLength),
+		fillerLine: string = " ".repeat(maxLength);
+
+	console.log(`╭──${horizontalBorderLine}──╮`);
+	startupLogs.unshift(fillerLine);
+
+	startupLogs.forEach((line: string) =>
+		console.log(`│  ${line}${" ".repeat(maxLength - line.length)}  │`),
+	);
+
+	[`│  ${fillerLine}  │`, `╰──${horizontalBorderLine}──╯`, "", "Logs:"].forEach(
+		(line: string) => console.log(line),
+	);
 });

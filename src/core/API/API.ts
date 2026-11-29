@@ -61,7 +61,7 @@ export function throwAPIError({
 		res,
 		statusCode,
 		msg: { errors },
-		logMsg: "Caught API error",
+		logMsg: "Caught an API error",
 	});
 }
 

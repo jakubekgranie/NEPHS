@@ -26,7 +26,7 @@ app.listen(port, (): void => {
 			"",
 			`Started at: ${getCurrentTimeString()}`,
 			"",
-			"Loaded modules:",
+			"Loading modules:",
 		],
 		usedIds: Set<number> = new Set();
 

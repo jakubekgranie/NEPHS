@@ -1,15 +1,17 @@
+import { HTTPMethods, StatusCode } from "../../shared/types/common.types";
 import getCurrentTimeString from "../../shared/utils/time";
+
 import {
     IAPIErrorProps,
     IAPISuccessProps,
+    IDefinedAPIErrorProps,
     IUnspecialisedAPIProps,
-    StatusCode,
 } from "./API.types";
 
 function makeAPIResponse({
 	ip,
 	url,
-	method = "GET",
+	method = HTTPMethods.GET,
 	res,
 	statusCode,
 	msg,
@@ -50,14 +52,32 @@ export function throwAPIError({
 	res,
 	errors,
 	method,
+	statusCode = StatusCode.BadRequest,
 }: IAPIErrorProps): void {
 	makeAPIResponse({
 		ip,
 		url,
 		method,
 		res,
-		statusCode: StatusCode.BadRequest,
+		statusCode,
 		msg: { errors },
 		logMsg: "Caught API error",
+	});
+}
+
+export function throwISEError({
+	ip,
+	url,
+	res,
+	errors,
+	method,
+}: IDefinedAPIErrorProps) {
+	throwAPIError({
+		ip,
+		url,
+		res,
+		errors,
+		method,
+		statusCode: StatusCode.InternalServerError,
 	});
 }

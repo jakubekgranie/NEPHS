@@ -1,7 +1,10 @@
 import { serveAPIResponse, throwAPIError } from "../../core/API/API";
-import { type ErrorList, type IAppModule, HTTPMethods } from "../../shared/types/common.types";
+import {
+    type ErrorList,
+    type IAppModule,
+    HTTPMethods,
+} from "../../shared/types/common.types";
 import getActiveErrors from "./utils/errorParsing";
-import type { Enumerable } from "../../shared/types/enumerables.types";
 
 export const alpha: IAppModule = {
 	id: 0,
@@ -9,7 +12,7 @@ export const alpha: IAppModule = {
 	routeSet: Object.freeze([
 		{
 			path: "/",
-            method: HTTPMethods.GET,
+			method: HTTPMethods.GET,
 			executable: ({ ip, url }, res) =>
 				serveAPIResponse({
 					ip,
@@ -21,7 +24,7 @@ export const alpha: IAppModule = {
 		{
 			// /uczen/:imie
 			path: "/pupil/:name",
-            method: HTTPMethods.GET,
+			method: HTTPMethods.GET,
 			executable: ({ ip, url, params: { name } }, res) =>
 				serveAPIResponse({ ip, url, res, result: `Welcome, ${name}!` }),
 		},
@@ -176,7 +179,7 @@ export const alpha: IAppModule = {
 					},
 				]);
 
-				if (errors.length === 0)
+				if (errors.length !== 0)
 					throwAPIError({ ip, url, res, errors: errors });
 				else
 					serveAPIResponse({
@@ -267,7 +270,7 @@ export const alpha: IAppModule = {
 								ip,
 								url,
 								res,
-								errors: ["Unexcepted operator error!"],
+								errors: ["Encountered an unexpected operator!"],
 							});
 							return;
 					}

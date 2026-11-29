@@ -1,23 +1,26 @@
 import { json } from "express";
 import { type Connection } from "mysql2/promise";
+
+import { serveAPIResponse, throwISEError } from "../../core/API/API";
 import { env } from "../../core/config/env";
+
 import {
-	type ErrorList,
-	HTTPMethods,
-	IEnvironmentConfiguration,
-	IAppModule,
+    type ErrorList,
+    HTTPMethods,
+    IAppModule,
+    IEnvironmentConfiguration,
 } from "../../shared/types/common.types";
 import { EnumerableBase } from "../../shared/types/enumerables.types";
+
 import { IReadQueryResult } from "./types/CRUD.types";
 import {
-	executeNonRetrievalQueries,
-	executeReadQuery,
-	getNewConnection,
-	makeFetchRequest,
-	presentStudentsTableComparison,
-	throwMYSQL1Error,
+    executeNonRetrievalQueries,
+    executeReadQuery,
+    getNewConnection,
+    makeFetchRequest,
+    presentStudentsTableComparison,
+    throwMYSQL1Error,
 } from "./utils/databaseConnection";
-import { serveAPIResponse, throwAPIError } from "../../core/API/API";
 
 const { CRUDPath }: IEnvironmentConfiguration = env,
 	CRUDPaths: EnumerableBase<string> = Object.freeze({
@@ -53,7 +56,7 @@ export const CRUD: IAppModule = {
 						result: [],
 					});
 				else
-					throwAPIError({
+					throwISEError({
 						ip,
 						url,
 						method,
@@ -84,7 +87,12 @@ export const CRUD: IAppModule = {
 					);
 
 				if (typeof error !== "undefined")
-					throwAPIError({ ip, url, res, errors: [error] });
+					throwISEError({
+						ip,
+						url,
+						res,
+						errors: [error],
+					});
 				else if (typeof data !== "undefined")
 					serveAPIResponse({ ip, url, res, result: data });
 				else throwMYSQL1Error({ ip, url, res });
@@ -104,7 +112,7 @@ export const CRUD: IAppModule = {
 					);
 
 				if (typeof error !== "undefined")
-					throwAPIError({ ip, url, res, errors: [error] });
+					throwISEError({ ip, url, res, errors: [error] });
 				else if (typeof data !== "undefined")
 					serveAPIResponse({ ip, url, res, result: data });
 				else throwMYSQL1Error({ ip, url, res });
@@ -130,7 +138,7 @@ export const CRUD: IAppModule = {
 						]);
 
 				if (errors.length > 0)
-					throwAPIError({ ip, url, method, res, errors });
+					throwISEError({ ip, url, method, res, errors });
 				else serveAPIResponse({ ip, url, method, res, result: [] });
 
 				await connection.end();
@@ -160,7 +168,7 @@ export const CRUD: IAppModule = {
 					);
 
 				if (errors.length > 0)
-					throwAPIError({ ip, url, method, res, errors });
+					throwISEError({ ip, url, method, res, errors });
 				else serveAPIResponse({ ip, url, method, res, result: [] });
 			},
 		},

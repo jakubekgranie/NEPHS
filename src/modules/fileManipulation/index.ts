@@ -1,10 +1,13 @@
-import { IAppModule } from "../../shared/types/common.types";
-import type { IEnvironmentConfiguration } from "../../shared/types/common.types";
+import { existsSync, readFile, writeFile } from "node:fs";
+
+import { serveAPIResponse } from "../../core/API/API";
 import { env } from "../../core/config/env";
-import fs from "node:fs";
+
+import type { IEnvironmentConfiguration } from "../../shared/types/common.types";
+import { IAppModule } from "../../shared/types/common.types";
+
 import type { FileSystemError } from "./types/fileManipulation.types";
 import { throwFileSystemError } from "./utils/fileSystem";
-import { serveAPIResponse } from "../../core/API/API";
 
 export const fileManipulation: IAppModule = {
 	id: 2,
@@ -17,7 +20,7 @@ export const fileManipulation: IAppModule = {
 					FileSystem: { path },
 				}: IEnvironmentConfiguration = env;
 				try {
-					fs.readFile(
+					readFile(
 						`${path}/${file}`,
 						{ encoding: "utf-8" },
 						(err: FileSystemError, data) => {
@@ -49,7 +52,7 @@ export const fileManipulation: IAppModule = {
 				let code: number = NaN,
 					hasFailed: boolean = false;
 				const filePath = `${path}/${file}`,
-					fileDoesntExist = !fs.existsSync(filePath),
+					fileDoesntExist = !existsSync(filePath),
 					shouldOverwrite: boolean =
 						!fileDoesntExist && forceSave?.toString() === "true";
 
@@ -57,7 +60,7 @@ export const fileManipulation: IAppModule = {
 					if (fileDoesntExist) code = 1;
 					else if (shouldOverwrite) code = -1;
 
-					fs.writeFile(
+					writeFile(
 						filePath,
 						msg.toString(),
 						"utf-8",

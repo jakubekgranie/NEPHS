@@ -1,3 +1,4 @@
 /index.packaged.ts
 /node_modules
-/FileSystem/*
+# /FileSystem/*
+/README.local.md

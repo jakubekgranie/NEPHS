@@ -1,8 +1,18 @@
 import { Response } from "express";
-import type { QueryError, RowDataPacket } from "mysql2";
-import { createConnection, type Connection } from "mysql2/promise";
-import { serveAPIResponse, throwAPIError } from "../../../core/API/API";
+import {
+    QueryError,
+    RowDataPacket,
+    createConnection,
+    type Connection,
+} from "mysql2/promise";
+
+import {
+    serveAPIResponse,
+    throwAPIError,
+    throwISEError,
+} from "../../../core/API/API";
 import { env } from "../../../core/config/env";
+
 import type { ErrorList } from "../../../shared/types/common.types";
 import {
     HTTPMethods,
@@ -10,6 +20,7 @@ import {
     IFunctionalAPIData,
 } from "../../../shared/types/common.types";
 import type { Enumerable } from "../../../shared/types/enumerables.types";
+
 import type { IReadQueryResult } from "../types/CRUD.types";
 
 function parseMySQLError(
@@ -60,7 +71,12 @@ export async function getNewConnection(): Promise<Connection> {
 }
 
 export function throwMYSQL1Error({ ip, url, res }: IFunctionalAPIData): void {
-	throwAPIError({ ip, url, res, errors: [env.errorCodes["MYSQL-1"]] });
+	throwISEError({
+		ip,
+		url,
+		res,
+		errors: [env.errorCodes["MYSQL-1"]],
+	});
 }
 
 export async function getFetchErrors(

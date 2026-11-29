@@ -1,22 +1,125 @@
 import express, { type Express } from "express";
+
 import { env } from "./core/config/env";
 import getCurrentTimeString from "./shared/utils/time";
 
-const app: Express = express();
+import {
+	HTTPMethods,
+	IAppModule,
+	IRouteSet,
+} from "./shared/types/common.types";
 
-app.listen(env.port, (): void => {
-	const logLines: readonly string[] = Object.freeze([
-		`Server is running @ http://localhost:${env.port}`,
-		getCurrentTimeString(),
-		"",
-		"Server logs:",
-	]);
+import { alpha } from "./modules/alpha";
+import { CRUD } from "./modules/CRUD";
+import { fileManipulation } from "./modules/fileManipulation";
 
-	let max: number = 0;
-	logLines.forEach(({ length }: string): void => {
-		if (length > max) max = length;
-	});
+const { port } = env,
+	app: Express = express();
 
-	console.log(`\n${"==== JNAMYSLAK-NODE.JS_API ".padEnd(max, "=")}`);
-	logLines.forEach((line: string): void => console.log(line));
+app.listen(port, (): void => {
+	console.clear();
+
+	const startupLogs: string[] = [
+			"NEPHS",
+			"Node.js Educational Project Host Server",
+			"",
+			`Started at: ${getCurrentTimeString()}`,
+			"",
+			"Loaded modules:",
+		],
+		usedIds: Set<number> = new Set(),
+		addLogLine: (line: string) => void = (line) => startupLogs.push(line);
+
+	interface IRouteLog {
+		path: string;
+		method: string;
+		textVariableLength: number;
+	}
+
+	interface IModuleRouteLogs {
+		maxLength: number;
+		maxMethodLength: number;
+		logs: IRouteLog[];
+	}
+	let moduleRouteLogs: IModuleRouteLogs;
+
+	[alpha, CRUD, fileManipulation].forEach(
+		({ id, name, routeSet }: IAppModule) => {
+			if (!usedIds.has(id)) usedIds.add(id);
+			else throw new Error("[MOD_ID] A duplicate module ID was found!");
+
+			["", `• [${id}] ${name}:`, "│"].forEach((line: string = "") =>
+				addLogLine(line),
+			);
+
+			moduleRouteLogs = { maxLength: 0, maxMethodLength: 3, logs: [] };
+
+			routeSet.forEach(
+				({
+					path,
+					method = HTTPMethods.GET,
+					middleware,
+					executable,
+				}: IRouteSet) => {
+					switch (method) {
+						case HTTPMethods.GET:
+							if (middleware)
+								app.get(path, middleware, executable);
+							else app.get(path, executable);
+							break;
+						case HTTPMethods.POST:
+							if (middleware)
+								app.post(path, middleware, executable);
+							else app.post(path, executable);
+							break;
+						case HTTPMethods.PUT:
+							if (middleware)
+								app.put(path, middleware, executable);
+							else app.put(path, executable);
+							break;
+						case HTTPMethods.PATCH:
+							if (middleware)
+								app.patch(path, middleware, executable);
+							else app.patch(path, executable);
+							break;
+						case HTTPMethods.DELETE:
+							if (middleware)
+								app.delete(path, middleware, executable);
+							else app.delete(path, executable);
+							break;
+						default:
+							throw new Error(
+								`[METHOD] An undefined HTTP method (${method}) was used in route creation!`,
+							);
+					}
+
+					const methodLength: number = method.length,
+						textVariableLength: number = path.length + methodLength;
+
+					if (textVariableLength > moduleRouteLogs.maxLength)
+						moduleRouteLogs.maxLength = textVariableLength;
+
+					if (methodLength > moduleRouteLogs.maxMethodLength)
+						moduleRouteLogs.maxMethodLength = methodLength;
+
+					moduleRouteLogs.logs.push({
+						path,
+						method,
+						textVariableLength,
+					});
+				},
+			);
+
+			const { maxLength, maxMethodLength, logs }: IModuleRouteLogs =
+				moduleRouteLogs;
+
+			logs.forEach(({ path, method, textVariableLength }: IRouteLog) =>
+				addLogLine(
+					`╰ Installed "${path}"${" ".repeat(Math.max(0, maxLength - textVariableLength - maxMethodLength + 3) + 2)}[${method}]`,
+				),
+			);
+		},
+	);
+
+	startupLogs.forEach((line: string): void => console.log(line));
 });

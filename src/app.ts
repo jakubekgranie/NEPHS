@@ -17,7 +17,6 @@ const { port } = env,
 	app: Express = express();
 
 app.listen(port, (): void => {
-	console.clear();
 	console.log();
 
 	const startupLogs: string[] = [
@@ -127,17 +126,22 @@ app.listen(port, (): void => {
 		if (length > maxLength) maxLength = length;
 	});
 
-	const horizontalBorderLine: string = "─".repeat(maxLength),
-		fillerLine: string = " ".repeat(maxLength);
-
+	const horizontalBorderLine: string = "─".repeat(maxLength);
 	console.log(`╭──${horizontalBorderLine}──╮`);
+
+	const fillerLine: string = " ".repeat(maxLength);
 	startupLogs.unshift(fillerLine);
 
-	startupLogs.forEach((line: string) =>
-		console.log(`│  ${line}${" ".repeat(maxLength - line.length)}  │`),
-	);
+	const padLogLine: (line?: string) => string = (line = fillerLine) =>
+		`│  ${line}${" ".repeat(maxLength - line.length)}  │`;
+	startupLogs.forEach((line: string) => console.log(padLogLine(line)));
 
-	[`│  ${fillerLine}  │`, `╰──${horizontalBorderLine}──╯`, "", "Logs:"].forEach(
-		(line: string) => console.log(line),
-	);
+	[
+		...["", "Server location:", `• http://127.0.0.1:${port}/`, ""].map(
+			(line: string) => padLogLine(line),
+		),
+		`╰──${horizontalBorderLine}──╯`,
+		"",
+		"Logs:",
+	].forEach((line: string) => console.log(line));
 });

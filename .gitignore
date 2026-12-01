@@ -2,3 +2,4 @@
 /node_modules
 # /FileSystem/*
 /README.local.md
+.DS_Store

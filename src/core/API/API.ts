@@ -20,7 +20,7 @@ function makeAPIResponse({
 	res.status(statusCode).json(msg);
 
 	const { length } = method,
-		targetMethodSegmentLength: number = 5,
+		targetMethodSegmentLength: number = 6,
 		startSpacePadding: number =
 			Math.floor((targetMethodSegmentLength - length) / 2) + length;
 	console.log(

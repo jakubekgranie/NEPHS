@@ -38,7 +38,7 @@ INSERT INTO Students(ClassId, Name, Surname) VALUES
 DROP USER IF EXISTS "dbconn"@"localhost";
  
 CREATE USER "dbconn"@"localhost" 
-IDENTIFIED WITH mysql_native_password 
+IDENTIFIED WITH caching_sha2_password
 BY "root";
 
 GRANT SELECT, INSERT, CREATE, DROP, UPDATE, DELETE

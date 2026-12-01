@@ -11,7 +11,7 @@ import { throwFileSystemError } from "./utils/fileSystem";
 
 export const fileManipulation: IAppModule = {
 	id: 2,
-	name: "FileManipulation",
+	name: "fileManipulation",
 	routeSet: Object.freeze([
 		{
 			path: "/read/:file",
@@ -19,25 +19,24 @@ export const fileManipulation: IAppModule = {
 				const {
 					FileSystem: { path },
 				}: IEnvironmentConfiguration = env;
-				try {
-					readFile(
-						`${path}/${file}`,
-						{ encoding: "utf-8" },
-						(err: FileSystemError, data) => {
-							if (err)
-								throwFileSystemError({ ip, url, res }, err);
-							else
-								serveAPIResponse({
-									ip,
-									url,
-									res,
-									result: data.length > 0 ? data : null,
-								});
-						},
-					);
-				} catch (err) {
-					const { message }: Error = err as Error; // fixme
-				}
+
+				readFile(
+					`${path}/${file}`,
+					{ encoding: "utf-8" },
+					(err: FileSystemError, data) => {
+						if (err) throwFileSystemError({ ip, url, res }, err);
+						else
+							serveAPIResponse({
+								ip,
+								url,
+								res,
+								result:
+									data.length > 0
+										? data.replaceAll(/\r/gi, "")
+										: null,
+							});
+					},
+				);
 			},
 		},
 		{
@@ -47,22 +46,33 @@ export const fileManipulation: IAppModule = {
 				res,
 			) => {
 				const {
-					FileSystem: { path },
-				}: IEnvironmentConfiguration = env;
+						FileSystem: { path },
+					}: IEnvironmentConfiguration = env,
+					filePath = `${path}/${file}`;
 				let code: number = NaN,
-					hasFailed: boolean = false;
-				const filePath = `${path}/${file}`,
-					fileDoesntExist = !existsSync(filePath),
-					shouldOverwrite: boolean =
-						!fileDoesntExist && forceSave?.toString() === "true";
+					hasFailed: boolean = false,
+					fileDoesntExist: boolean;
 
+				try {
+					fileDoesntExist = !existsSync(filePath);
+				} catch (err) {
+					throwFileSystemError(
+						{ ip, url, res },
+						err as NodeJS.ErrnoException,
+					);
+					return;
+				}
+				const shouldOverwrite: boolean =
+					!fileDoesntExist && forceSave?.toString() === "true";
 				if (fileDoesntExist || shouldOverwrite) {
 					if (fileDoesntExist) code = 1;
 					else if (shouldOverwrite) code = -1;
 
 					writeFile(
 						filePath,
-						msg.toString(),
+						typeof msg === "string"
+							? msg.toString()
+							: msg.join(", "),
 						"utf-8",
 						(err: FileSystemError): void => {
 							if (err) {

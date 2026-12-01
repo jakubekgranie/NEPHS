@@ -8,7 +8,7 @@ export const env: IEnvironmentConfiguration = Object.freeze({
 			"executeReadQuery() has returned neither an error, nor the read data.",
 	},
 	FileSystem: {
-		path: "./FileSystem",
+		path: "src/modules/fileManipulation/preview",
 	},
 	connectionCredentials: {
 		host: "localhost",

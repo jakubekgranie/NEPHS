@@ -11,7 +11,7 @@ import { throwFileSystemError } from "./utils/fileSystem";
 
 export const fileManipulation: IAppModule = {
 	id: 2,
-	name: "FileManipulation",
+	name: "fileManipulation",
 	routeSet: Object.freeze([
 		{
 			path: "/read/:file",
@@ -30,7 +30,10 @@ export const fileManipulation: IAppModule = {
 								ip,
 								url,
 								res,
-								result: data.length > 0 ? data : null,
+								result:
+									data.length > 0
+										? data.replaceAll(/\r/gi, "")
+										: null,
 							});
 					},
 				);
@@ -59,7 +62,6 @@ export const fileManipulation: IAppModule = {
 					);
 					return;
 				}
-
 				const shouldOverwrite: boolean =
 					!fileDoesntExist && forceSave?.toString() === "true";
 				if (fileDoesntExist || shouldOverwrite) {

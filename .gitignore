@@ -1,5 +1,5 @@
 /index.packaged.ts
 /node_modules
-# /FileSystem/*
+/src/modules/fileManipulation/preview
 /README.local.md
 .DS_Store

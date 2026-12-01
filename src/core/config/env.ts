@@ -12,7 +12,7 @@ export const env: IEnvironmentConfiguration = Object.freeze({
 	},
 	connectionCredentials: {
 		host: "localhost",
-		user: "dbconn",
+		user: "nephs",
 		database: "school",
 		password: "root",
 		multipleStatements: false,

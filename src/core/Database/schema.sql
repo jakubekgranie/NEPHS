@@ -1,6 +1,6 @@
 /**************************************************/
 /*                                                */
-/*        Jakub Namyślak - Baza do Node.js        */
+/*        Jakub Namyślak - NEPHS Database         */
 /*                                                */
 /**************************************************/
 
@@ -36,11 +36,12 @@ INSERT INTO Students(ClassId, Name, Surname) VALUES
 (3, "Jakub", "Namyślak");
 
 DROP USER IF EXISTS "dbconn"@"localhost";
+DROP USER IF EXISTS "nephs"@"localhost";
  
-CREATE USER "dbconn"@"localhost" 
+CREATE USER "nephs"@"localhost" 
 IDENTIFIED WITH caching_sha2_password
 BY "root";
 
 GRANT SELECT, INSERT, CREATE, DROP, UPDATE, DELETE
 ON school.*
-TO dbconn@localhost;
+TO nephs@localhost;

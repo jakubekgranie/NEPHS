@@ -1,5 +1,4 @@
 import type { Request, Response, RequestHandler } from "express";
-import type { ConnectionOptions } from "mysql2";
 
 import { Enumerable, EnumerableBase } from "./enumerables.types";
 
@@ -9,18 +8,39 @@ export interface IFunctionalAPIData {
 	res: Response;
 }
 
+interface IConnectionCredentials {
+	host: string;
+	multipleStatements?: boolean;
+}
+
+export interface IDatabaseCredentials {
+    database: string,
+    user: string,
+    password?: string
+}
+
+interface IQueryingModule {
+	databaseCredentials: IDatabaseCredentials
+	path: string;
+}
+
 export interface IEnvironmentConfiguration {
 	port: number;
-	errorCodes: { [key: string]: string };
-	FileSystem: { path: string };
-	connectionCredentials: ConnectionOptions;
-	CRUDPath: string;
-	defaultFetchHeaders: RequestInit["headers"];
+	shared: {
+		connectionCredentials: IConnectionCredentials;
+		errorCodes: { [key: string]: string };
+		defaultFetchHeaders: RequestInit["headers"];
+	};
+	fileManipulation: {
+		storage: string;
+	};
+	CRUD: IQueryingModule;
+	products: IQueryingModule;
 }
 
 export type ErrorList = readonly string[];
 
-export const StatusCode: EnumerableBase<number> = Object.freeze({
+export const HTTPStatusCode: EnumerableBase<number> = Object.freeze({
 	OK: 200,
 	Created: 201,
 	FailedDependency: 424,

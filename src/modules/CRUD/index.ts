@@ -5,29 +5,31 @@ import { serveAPIResponse, throwISEError } from "../../core/API/API";
 import { env } from "../../core/config/env";
 
 import {
-    type ErrorList,
-    HTTPMethods,
-    IAppModule,
-    IEnvironmentConfiguration,
+	type ErrorList,
+	HTTPMethods,
+	IAppModule,
+	IEnvironmentConfiguration,
 } from "../../shared/types/common.types";
 import { EnumerableBase } from "../../shared/types/enumerables.types";
 
 import { IReadQueryResult } from "./types/CRUD.types";
 import {
-    executeNonRetrievalQueries,
-    executeReadQuery,
-    getNewConnection,
-    makeFetchRequest,
-    presentStudentsTableComparison,
-    throwMYSQL1Error,
+	executeNonRetrievalQueries,
+	executeReadQuery,
+	getNewConnection,
+	presentStudentsTableComparison,
+	throwMYSQL1Error,
 } from "./utils/databaseConnection";
+import makeCRUDFetchRequest from "./utils/makeCRUDFetchRequest";
 
-const { CRUDPath }: IEnvironmentConfiguration = env,
+const {
+		CRUD: { databaseCredentials, path },
+	}: IEnvironmentConfiguration = env,
 	CRUDPaths: EnumerableBase<string> = Object.freeze({
-		create: `${CRUDPath}/create`,
-		read: `${CRUDPath}/read`,
-		update: `${CRUDPath}/update`,
-		delete: `${CRUDPath}/delete`,
+		create: `${path}/create`,
+		read: `${path}/read`,
+		update: `${path}/update`,
+		delete: `${path}/delete`,
 	});
 
 export const CRUD: IAppModule = {
@@ -40,7 +42,8 @@ export const CRUD: IAppModule = {
 			method: HTTPMethods.POST,
 			middleware: json(),
 			executable: async ({ ip, url, method }, res) => {
-				const connection: Connection = await getNewConnection(),
+				const connection: Connection =
+						await getNewConnection(databaseCredentials),
 					errors = await executeNonRetrievalQueries(connection, [
 						"DROP TABLE IF EXISTS Employees;",
 						"CREATE TABLE Employees(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY);",
@@ -68,18 +71,17 @@ export const CRUD: IAppModule = {
 		{
 			path: CRUDPaths.create,
 			executable: async ({ ip, url }, res) => {
-				await makeFetchRequest(
-					"/create",
+				await makeCRUDFetchRequest({
+					path: "/create",
 					url,
 					res,
 					ip,
-					HTTPMethods.POST,
-				);
+					method: HTTPMethods.POST,
+				});
 
-                if(res.headersSent)
-                    return;
-                
-				const connection = await getNewConnection(),
+				if (res.headersSent) return;
+
+				const connection = await getNewConnection(databaseCredentials),
 					{ error, data }: IReadQueryResult = await executeReadQuery(
 						connection,
 						'SHOW TABLES LIKE "Employees";',
@@ -104,7 +106,7 @@ export const CRUD: IAppModule = {
 		{
 			path: CRUDPaths.read,
 			executable: async ({ ip, url }, res) => {
-				const connection = await getNewConnection(),
+				const connection = await getNewConnection(databaseCredentials),
 					{ data, error }: IReadQueryResult = await executeReadQuery(
 						connection,
 						"SELECT * FROM STUDENTS;",
@@ -125,7 +127,8 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.update,
 			method: HTTPMethods.PATCH,
 			executable: async ({ ip, url, method }, res) => {
-				const connection: Connection = await getNewConnection(),
+				const connection: Connection =
+						await getNewConnection(databaseCredentials),
 					masculineNames: readonly string[] = Object.freeze([
 						"Marian",
 						"Antoni",
@@ -160,7 +163,7 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.delete,
 			method: HTTPMethods.DELETE,
 			executable: async ({ ip, url, method }, res) => {
-				const connection = await getNewConnection(),
+				const connection = await getNewConnection(databaseCredentials),
 					errors: ErrorList = await executeNonRetrievalQueries(
 						connection,
 						["DELETE FROM Students WHERE Id BETWEEN 2 AND 4;"],

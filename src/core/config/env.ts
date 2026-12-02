@@ -1,24 +1,39 @@
+import { products } from "../../modules/products";
 import { IEnvironmentConfiguration } from "../../shared/types/common.types";
 
 export const env: IEnvironmentConfiguration = Object.freeze({
 	port: 8080,
-	errorCodes: {
-		"MYSQL-0": "An unknown MySQL2 error has occurred.",
-		"MYSQL-1":
-			"executeReadQuery() has returned neither an error, nor the read data.",
+	shared: {
+		connectionCredentials: {
+			host: "localhost",
+			multipleStatements: false,
+		},
+		errorCodes: {
+			"MYSQL-0": "An unknown MySQL2 error has occurred.",
+			"MYSQL-1":
+				"executeReadQuery() has returned neither an error, nor the read data.",
+		},
+		defaultFetchHeaders: {
+			"Content-type": "application/json;charset=UTF-8",
+		},
 	},
-	FileSystem: {
-		path: "src/modules/fileManipulation/preview",
+	fileManipulation: {
+		storage: "src/modules/fileManipulation/preview/",
 	},
-	connectionCredentials: {
-		host: "localhost",
-		user: "nephs",
-		database: "school",
-		password: "root",
-		multipleStatements: false,
+	CRUD: {
+		databaseCredentials: {
+            database: "school",
+            user: "nephs-CRUD",
+            password: "root"
+        },
+		path: "/database/school",
 	},
-	CRUDPath: "/database/school",
-	defaultFetchHeaders: {
-		"Content-type": "application/json;charset=UTF-8",
+	products: {
+		databaseCredentials: {
+            database: "Shop",
+            user: "nephs-products",
+            password: "root"
+        },
+		path: "/database/shop",
 	},
 });

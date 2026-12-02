@@ -9,19 +9,18 @@ import { IAppModule } from "../../shared/types/common.types";
 import type { FileSystemError } from "./types/fileManipulation.types";
 import { throwFileSystemError } from "./utils/fileSystem";
 
+const {
+	fileManipulation: { storage },
+}: IEnvironmentConfiguration = env;
 export const fileManipulation: IAppModule = {
 	id: 2,
 	name: "fileManipulation",
 	routeSet: Object.freeze([
 		{
 			path: "/read/:file",
-			executable: ({ ip, url, params: { file } }, res) => {
-				const {
-					FileSystem: { path },
-				}: IEnvironmentConfiguration = env;
-
+			executable: ({ ip, url, params: { file } }, res) =>
 				readFile(
-					`${path}/${file}`,
+					`${storage}${file}`,
 					{ encoding: "utf-8" },
 					(err: FileSystemError, data) => {
 						if (err) throwFileSystemError({ ip, url, res }, err);
@@ -36,8 +35,7 @@ export const fileManipulation: IAppModule = {
 										: null,
 							});
 					},
-				);
-			},
+				),
 		},
 		{
 			path: "/save/:file/:msg",
@@ -45,10 +43,7 @@ export const fileManipulation: IAppModule = {
 				{ ip, url, params: { file, msg }, query: { forceSave } },
 				res,
 			) => {
-				const {
-						FileSystem: { path },
-					}: IEnvironmentConfiguration = env,
-					filePath = `${path}/${file}`;
+				const filePath = `${storage}${file}`;
 				let code: number = NaN,
 					hasFailed: boolean = false,
 					fileDoesntExist: boolean;

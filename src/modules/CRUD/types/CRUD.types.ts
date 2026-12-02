@@ -1,10 +1,6 @@
 import type { Response } from "express";
-import type { Enumerable } from "../../../shared/types/enumerables.types";
 
-export interface IReadQueryResult {
-    error?: string;
-    data?: object[];
-}
+import type { Enumerable } from "../../../shared/types/enumerables.types";
 
 export interface IMakeFetchRequestProps {
     path: string,

@@ -3,9 +3,9 @@ import type { Request, Response, RequestHandler } from "express";
 import { Enumerable, EnumerableBase } from "./enumerables.types";
 
 export interface IFunctionalAPIData {
-	ip: string | undefined;
 	url: string;
 	res: Response;
+    ip?: string;
 }
 
 interface IConnectionCredentials {
@@ -67,4 +67,8 @@ export interface IAppModule {
 	id: number;
 	name: string;
 	routeSet: readonly IRouteSet[];
+}
+export interface IReadQueryResult {
+    error?: string;
+    data?: object[];
 }

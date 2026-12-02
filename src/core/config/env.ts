@@ -1,4 +1,3 @@
-import { products } from "../../modules/products";
 import { IEnvironmentConfiguration } from "../../shared/types/common.types";
 
 export const env: IEnvironmentConfiguration = Object.freeze({

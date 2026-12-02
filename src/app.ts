@@ -12,6 +12,7 @@ import {
 import { alpha } from "./modules/alpha";
 import { CRUD } from "./modules/CRUD";
 import { fileManipulation } from "./modules/fileManipulation";
+import { products } from "./modules/products";
 
 const { port } = env,
 	app: Express = express();
@@ -43,7 +44,7 @@ app.listen(port, (): void => {
 	}
 	let moduleRouteLogs: IModuleRouteLogs;
 
-	[alpha, CRUD, fileManipulation].forEach(
+	[alpha, CRUD, fileManipulation, products].forEach(
 		({ id, name, routeSet }: IAppModule) => {
 			if (!usedIds.has(id)) usedIds.add(id);
 			else throw new Error("[MOD_ID] A duplicate module ID was found!");

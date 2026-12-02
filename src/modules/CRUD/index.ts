@@ -1,5 +1,5 @@
 import { json } from "express";
-import { type Connection } from "mysql2/promise";
+import type { Connection } from "mysql2/promise";
 
 import { serveAPIResponse, throwISEError } from "../../core/API/API";
 import { env } from "../../core/config/env";
@@ -10,17 +10,20 @@ import {
 	IAppModule,
 	IEnvironmentConfiguration,
 } from "../../shared/types/common.types";
-import { EnumerableBase } from "../../shared/types/enumerables.types";
-
-import { IReadQueryResult } from "./types/CRUD.types";
+import type { EnumerableBase } from "../../shared/types/enumerables.types";
 import {
-	executeNonRetrievalQueries,
 	executeReadQuery,
 	getNewConnection,
+} from "../../shared/utils/databaseInteractions";
+
+import type { IReadQueryResult } from "../../shared/types/common.types";
+import {
+	executeNonRetrievalQueries,
 	presentStudentsTableComparison,
-	throwMYSQL1Error,
 } from "./utils/databaseConnection";
-import makeCRUDFetchRequest from "./utils/makeCRUDFetchRequest";
+import { throwMYSQL1Error } from "../../shared/utils/databaseInteractions";
+import { isReadQueryValid } from "../../shared/utils/databaseInteractions";
+import makeCRUDFetchRequest from "./utils/databaseConnection";
 
 const {
 		CRUD: { databaseCredentials, path },
@@ -71,15 +74,16 @@ export const CRUD: IAppModule = {
 		{
 			path: CRUDPaths.create,
 			executable: async ({ ip, url }, res) => {
-				await makeCRUDFetchRequest({
-					path: "/create",
-					url,
-					res,
-					ip,
-					method: HTTPMethods.POST,
-				});
-
-				if (res.headersSent) return;
+				if (
+					!(await makeCRUDFetchRequest({
+						path: "/create",
+						url,
+						res,
+						ip,
+						method: HTTPMethods.POST,
+					}))
+				)
+					return;
 
 				const connection = await getNewConnection(databaseCredentials),
 					{ error, data }: IReadQueryResult = await executeReadQuery(
@@ -87,16 +91,8 @@ export const CRUD: IAppModule = {
 						'SHOW TABLES LIKE "Employees";',
 					);
 
-				if (typeof error !== "undefined")
-					throwISEError({
-						ip,
-						url,
-						res,
-						errors: [error],
-					});
-				else if (typeof data !== "undefined")
+				if (isReadQueryValid(url, res, data, error, ip))
 					serveAPIResponse({ ip, url, res, result: data });
-				else throwMYSQL1Error({ ip, url, res });
 
 				await connection.end();
 			},

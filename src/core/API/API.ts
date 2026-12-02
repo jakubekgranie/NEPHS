@@ -50,8 +50,8 @@ export function throwAPIError({
 	ip,
 	url,
 	res,
+    method,
 	errors,
-	method,
 	statusCode = HTTPStatusCode.BadRequest,
 }: IAPIErrorProps): void {
 	makeAPIResponse({

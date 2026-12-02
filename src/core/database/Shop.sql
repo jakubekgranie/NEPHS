@@ -69,3 +69,11 @@ INSERT INTO Products(Name, Category, Price, Amount) VALUES
 );
 
 COMMIT;
+
+CREATE USER "nephs-products"@"localhost"
+IDENTIFIED WITH caching_sha2_password
+BY "root";
+
+GRANT SELECT, INSERT, CREATE, DROP, UPDATE, DELETE
+ON Shop.*
+TO "nephs-products"@"localhost"

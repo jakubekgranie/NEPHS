@@ -1,25 +1,24 @@
 import { Response } from "express";
-import { QueryError, type Connection } from "mysql2/promise";
+import type { Connection } from "mysql2/promise";
 
 import {
-    serveAPIResponse,
-    throwAPIError,
-    throwISEError,
+	serveAPIResponse,
+	throwAPIError,
+	throwISEError,
 } from "../../../core/API/API";
 import { env } from "../../../core/config/env";
 
 import {
-    HTTPMethods,
-    IEnvironmentConfiguration,
-    type ErrorList,
+	HTTPMethods,
+	IEnvironmentConfiguration,
+	type FrozenStringArray,
 } from "../../../shared/types/common.types";
 import type { Enumerable } from "../../../shared/types/enumerables.types";
 import {
-    executeReadQuery,
-    getNewConnection,
-    isReadQueryValid,
-    parseMySQLError,
-    throwMYSQL1Error,
+	executeReadQuery,
+	getNewConnection,
+	isReadQueryValid,
+	throwMYSQL1Error,
 } from "../../../shared/utils/databaseInteractions";
 
 import type { IReadQueryResult } from "../../../shared/types/common.types";
@@ -31,30 +30,9 @@ const {
 	CRUD: { databaseCredentials: database },
 }: IEnvironmentConfiguration = env;
 
-export async function executeNonRetrievalQueries(
-	connection: Connection,
-	queries: ErrorList,
-): Promise<ErrorList> {
-	Object.freeze(queries);
-	const errors: string[] = [];
-
-	for (let i: number = 0; i < queries.length; i++) {
-		try {
-			await connection.query(queries[i]);
-		} catch (err) {
-			const castError: QueryError = err as QueryError;
-
-			errors.push(parseMySQLError(castError, i));
-			if (castError.fatal) break;
-		}
-	}
-
-	return Object.freeze(errors);
-}
-
 export async function getFetchErrors(
 	response: globalThis.Response,
-): Promise<ErrorList> {
+): Promise<FrozenStringArray> {
 	return Object.freeze(((await response.json()).errors as string[]) || []);
 }
 
@@ -102,7 +80,7 @@ export async function getStudentsTableContents(): Promise<IReadQueryResult> {
 	return contents;
 }
 
-export default async function makeCRUDFetchRequest({
+export async function makeCRUDFetchRequest({
 	path,
 	url,
 	res,

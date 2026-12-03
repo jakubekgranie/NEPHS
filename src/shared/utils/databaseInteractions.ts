@@ -1,9 +1,9 @@
 import { Response } from "express";
 import {
-	type Connection,
-	createConnection,
-	type QueryError,
-	type RowDataPacket,
+    type Connection,
+    createConnection,
+    type QueryError,
+    type RowDataPacket,
 } from "mysql2/promise";
 
 import { env } from "../../core/config/env";
@@ -11,9 +11,10 @@ import { env } from "../../core/config/env";
 import { throwISEError } from "../../core/API/API";
 
 import type {
-	IDatabaseCredentials,
-	IEnvironmentConfiguration,
-	IFunctionalAPIData,
+    FrozenStringArray,
+    IDatabaseCredentials,
+    IEnvironmentConfiguration,
+    IFunctionalAPIData,
 } from "../types/common.types";
 import { IReadQueryResult } from "../types/common.types";
 
@@ -62,6 +63,7 @@ export function isReadQueryValid(
 
 	return !error && !dataIsNotSet;
 }
+
 export function throwMYSQL1Error({ ip, url, res }: IFunctionalAPIData): void {
 	throwISEError({
 		ip,
@@ -69,4 +71,25 @@ export function throwMYSQL1Error({ ip, url, res }: IFunctionalAPIData): void {
 		res,
 		errors: [errorCodes["MYSQL-1"]],
 	});
+}
+
+export async function executeNonRetrievalQueries(
+	connection: Connection,
+	queries: FrozenStringArray,
+): Promise<FrozenStringArray> {
+	Object.freeze(queries);
+	const errors: string[] = [];
+
+	for (let i: number = 0; i < queries.length; i++) {
+		try {
+			await connection.query(queries[i]);
+		} catch (err) {
+			const castError: QueryError = err as QueryError;
+
+			errors.push(parseMySQLError(castError, i));
+			if (castError.fatal) break;
+		}
+	}
+
+	return Object.freeze(errors);
 }

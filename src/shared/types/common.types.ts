@@ -38,7 +38,7 @@ export interface IEnvironmentConfiguration {
 	products: IQueryingModule;
 }
 
-export type ErrorList = readonly string[];
+export type FrozenStringArray = readonly string[];
 
 export const HTTPStatusCode: EnumerableBase<number> = Object.freeze({
 	OK: 200,

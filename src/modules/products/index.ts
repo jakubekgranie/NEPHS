@@ -1,14 +1,24 @@
+import { json } from "express";
+import { Connection } from "mysql2/promise";
 
 import { env } from "../../core/config/env";
+import { serveAPIResponse, throwAPIError } from "../../core/API/API";
 
 import {
-    IAppModule,
-    IEnvironmentConfiguration
+	FrozenStringArray,
+	HTTPMethods,
+	IAppModule,
+	IEnvironmentConfiguration,
 } from "../../shared/types/common.types";
+import {
+	executeNonRetrievalQueries,
+	getNewConnection,
+} from "../../shared/utils/databaseInteractions";
+
 import { serveProductsReadQuery } from "./utils/databaseConnection";
 
 const {
-		products: { path },
+		products: { databaseCredentials, path },
 	}: IEnvironmentConfiguration = env,
 	baseQuery: string =
 		"SELECT Id, Name, Category, Price, Amount FROM Products";
@@ -44,6 +54,33 @@ export const products: IAppModule = {
 					`${baseQuery}${q ? ` WHERE Name LIKE "%${q}%"` : ""};`,
 					ip,
 				),
+		},
+		{
+			path,
+			method: HTTPMethods.POST,
+			middleware: json(),
+			executable: async (
+				{ ip, url, method, body: { Name, Category, Price, Amount } },
+				res,
+			) => {
+				const connection: Connection =
+						await getNewConnection(databaseCredentials),
+					errors: FrozenStringArray =
+						await executeNonRetrievalQueries(connection, [
+							`INSERT INTO Products(Name, Category, Price, Amount) VALUES ("${Name}", "${Category}", ${Price}, ${Amount}) `,
+						]);
+
+				if (errors.length > 0)
+					throwAPIError({ ip, url, res, method, errors });
+				else
+					serveAPIResponse({
+						ip,
+						url,
+						method,
+						res,
+						result: "Query executed successfully.",
+					});
+			},
 		},
 	]),
 };

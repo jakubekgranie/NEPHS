@@ -1,29 +1,32 @@
-import { json } from "express";
 import type { Connection } from "mysql2/promise";
 
 import { serveAPIResponse, throwISEError } from "../../core/API/API";
 import { env } from "../../core/config/env";
 
 import {
-	type ErrorList,
+	type FrozenStringArray,
+	type IReadQueryResult,
 	HTTPMethods,
 	IAppModule,
 	IEnvironmentConfiguration,
 } from "../../shared/types/common.types";
+
 import type { EnumerableBase } from "../../shared/types/enumerables.types";
 import {
 	executeReadQuery,
 	getNewConnection,
 } from "../../shared/utils/databaseInteractions";
 
-import type { IReadQueryResult } from "../../shared/types/common.types";
+import { executeNonRetrievalQueries } from "../../shared/utils/databaseInteractions";
 import {
-	executeNonRetrievalQueries,
+	makeCRUDFetchRequest,
 	presentStudentsTableComparison,
 } from "./utils/databaseConnection";
-import { throwMYSQL1Error } from "../../shared/utils/databaseInteractions";
-import { isReadQueryValid } from "../../shared/utils/databaseInteractions";
-import makeCRUDFetchRequest from "./utils/databaseConnection";
+
+import {
+	isReadQueryValid,
+	throwMYSQL1Error,
+} from "../../shared/utils/databaseInteractions";
 
 const {
 		CRUD: { databaseCredentials, path },
@@ -43,7 +46,6 @@ export const CRUD: IAppModule = {
 		{
 			path: CRUDPaths.create,
 			method: HTTPMethods.POST,
-			middleware: json(),
 			executable: async ({ ip, url, method }, res) => {
 				const connection: Connection =
 						await getNewConnection(databaseCredentials),
@@ -160,10 +162,10 @@ export const CRUD: IAppModule = {
 			method: HTTPMethods.DELETE,
 			executable: async ({ ip, url, method }, res) => {
 				const connection = await getNewConnection(databaseCredentials),
-					errors: ErrorList = await executeNonRetrievalQueries(
-						connection,
-						["DELETE FROM Students WHERE Id BETWEEN 2 AND 4;"],
-					);
+					errors: FrozenStringArray =
+						await executeNonRetrievalQueries(connection, [
+							"DELETE FROM Students WHERE Id BETWEEN 2 AND 4;",
+						]);
 
 				if (errors.length > 0)
 					throwISEError({ ip, url, method, res, errors });

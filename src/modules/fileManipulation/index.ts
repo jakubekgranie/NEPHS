@@ -12,6 +12,7 @@ import { throwFileSystemError } from "./utils/fileSystem";
 const {
 	fileManipulation: { storage },
 }: IEnvironmentConfiguration = env;
+
 export const fileManipulation: IAppModule = {
 	id: 2,
 	name: "fileManipulation",

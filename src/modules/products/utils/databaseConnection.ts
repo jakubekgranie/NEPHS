@@ -1,5 +1,4 @@
 import type { Connection } from "mysql2/promise";
-import type { Response } from "express";
 
 import { serveAPIResponse } from "../../../core/API/API";
 import { env } from "../../../core/config/env";
@@ -8,24 +7,26 @@ import type {
 	IEnvironmentConfiguration,
 	IReadQueryResult,
 } from "../../../shared/types/common.types";
-import type { Enumerable } from "../../../shared/types/enumerables.types";
+
 import {
 	executeReadQuery,
 	getNewConnection,
 	isReadQueryValid,
 } from "../../../shared/utils/databaseInteractions";
 
+import { IFullAPIDataWithQuery } from "../types/products.types";
+
 const {
 	products: { databaseCredentials },
 }: IEnvironmentConfiguration = env;
 
-export async function serveProductsReadQuery(
-	url: string,
-	res: Response,
-	query: string,
-	ip?: string,
-	method?: Enumerable<string>,
-) {
+export async function serveProductsReadQuery({
+	url,
+	res,
+	query,
+	ip,
+	method,
+}: IFullAPIDataWithQuery) {
 	const connection: Connection = await getNewConnection(databaseCredentials),
 		{ data, error }: IReadQueryResult = await executeReadQuery(
 			connection,

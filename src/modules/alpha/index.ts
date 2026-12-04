@@ -1,10 +1,7 @@
 import { serveAPIResponse, throwAPIError } from "../../core/API/API";
-import {
-    type ErrorList,
-    type IAppModule,
-    HTTPMethods,
-} from "../../shared/types/common.types";
-import getActiveErrors from "./utils/errorParsing";
+
+import { type IAppModule, HTTPMethods } from "../../shared/types/common.types";
+import { isRequestMalformed } from "../../shared/utils/common";
 
 export const alpha: IAppModule = {
 	id: 0,
@@ -124,21 +121,26 @@ export const alpha: IAppModule = {
 			path: "/rectangle",
 			executable: ({ ip, url, query }, res) => {
 				const a: number = Number.parseFloat(query.a?.toString() || ""),
-					b: number = Number.parseFloat(query.b?.toString() || ""),
-					errors: ErrorList = getActiveErrors([
-						{
-							predicate: isNaN(a),
-							msg: "Parameter 'a' is not a number!",
-						},
-						{
-							predicate: isNaN(b),
-							msg: "Parameter 'b' is not a number!",
-						},
-					]);
+					b: number = Number.parseFloat(query.b?.toString() || "");
 
-				if (errors.length !== 0)
-					throwAPIError({ ip, url, res, errors });
-				else serveAPIResponse({ ip, url, res, result: a * b });
+				if (
+					!isRequestMalformed({
+						ip,
+						url,
+						res,
+						errorList: [
+							{
+								predicate: isNaN(a),
+								msg: "Parameter 'a' is not a number!",
+							},
+							{
+								predicate: isNaN(b),
+								msg: "Parameter 'b' is not a number!",
+							},
+						],
+					})
+				)
+					serveAPIResponse({ ip, url, res, result: a * b });
 			},
 		},
 		{
@@ -168,20 +170,23 @@ export const alpha: IAppModule = {
 			// /login
 			path: "/login",
 			executable: ({ ip, url, query: { login, password } }, res) => {
-				const errors: ErrorList = getActiveErrors([
-					{
-						predicate: typeof login === "undefined",
-						msg: "Login is required!",
-					},
-					{
-						predicate: typeof password === "undefined",
-						msg: "Password is required!",
-					},
-				]);
-
-				if (errors.length !== 0)
-					throwAPIError({ ip, url, res, errors: errors });
-				else
+				if (
+					!isRequestMalformed({
+						ip,
+						url,
+						res,
+						errorList: [
+							{
+								predicate: typeof login === "undefined",
+								msg: "Login is required!",
+							},
+							{
+								predicate: typeof password === "undefined",
+								msg: "Password is required!",
+							},
+						],
+					})
+				)
 					serveAPIResponse({
 						ip,
 						url,
@@ -227,31 +232,39 @@ export const alpha: IAppModule = {
 						"divide",
 					],
 					a = Number.parseFloat(params.a.toString()),
-					b = Number.parseFloat(params.b.toString()),
-					errors: ErrorList = getActiveErrors([
-						{
-							predicate: !opTypes.includes(operacja.toString()),
-							msg: `Unimplemented operation request (${operacja})!`,
-						},
-						{
-							predicate: isNaN(a),
-							msg: `Parameter 'a' is not a number!`,
-						},
-						{
-							predicate: isNaN(b),
-							msg: `Parameter 'b' is not a number!`,
-						},
-						{
-							predicate:
-								operacja === "divide" && (a === 0 || b === 0),
-							msg: `Cannot divide by zero!`,
-						},
-					]);
+					b = Number.parseFloat(params.b.toString());
 
-				if (errors.length !== 0)
-					throwAPIError({ ip, url, res, errors });
-				else {
+				if (
+					!isRequestMalformed({
+						ip,
+						url,
+						res,
+						errorList: [
+							{
+								predicate: !opTypes.includes(
+									operacja.toString(),
+								),
+								msg: `Unimplemented operation request (${operacja})!`,
+							},
+							{
+								predicate: isNaN(a),
+								msg: `Parameter 'a' is not a number!`,
+							},
+							{
+								predicate: isNaN(b),
+								msg: `Parameter 'b' is not a number!`,
+							},
+							{
+								predicate:
+									operacja === "divide" &&
+									(a === 0 || b === 0),
+								msg: `Cannot divide by zero!`,
+							},
+						],
+					})
+				) {
 					let result: number;
+
 					switch (operacja) {
 						case "add":
 							result = a + b;

@@ -1,5 +1,5 @@
 import { HTTPMethods, HTTPStatusCode } from "../../shared/types/common.types";
-import getCurrentTimeString from "../../shared/utils/time";
+import { getCurrentTimeString } from "../../shared/utils/common";
 
 import {
     IAPIErrorProps,
@@ -50,7 +50,7 @@ export function throwAPIError({
 	ip,
 	url,
 	res,
-    method,
+	method,
 	errors,
 	statusCode = HTTPStatusCode.BadRequest,
 }: IAPIErrorProps): void {

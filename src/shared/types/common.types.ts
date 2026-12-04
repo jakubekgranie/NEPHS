@@ -1,11 +1,23 @@
-import type { Request, Response, RequestHandler } from "express";
+import type { Request, RequestHandler, Response } from "express";
+import { Connection } from "mysql2/promise";
+
+import { IDefinedAPIErrorProps, IFullAPIData } from "../../core/API/API.types";
 
 import { Enumerable, EnumerableBase } from "./enumerables.types";
+
+export interface IError {
+	predicate: boolean;
+	msg: string;
+}
 
 export interface IFunctionalAPIData {
 	url: string;
 	res: Response;
-    ip?: string;
+	ip?: string;
+}
+
+export interface IRequestValidationAPIData extends IFullAPIData {
+    errorList: IError[];
 }
 
 interface IConnectionCredentials {
@@ -14,13 +26,13 @@ interface IConnectionCredentials {
 }
 
 export interface IDatabaseCredentials {
-    database: string,
-    user: string,
-    password?: string
+	database: string;
+	user: string;
+	password?: string;
 }
 
 interface IQueryingModule {
-	databaseCredentials: IDatabaseCredentials
+	databaseCredentials: IDatabaseCredentials;
 	path: string;
 }
 
@@ -68,7 +80,14 @@ export interface IAppModule {
 	name: string;
 	routeSet: readonly IRouteSet[];
 }
+
 export interface IReadQueryResult {
-    error?: string;
-    data?: object[];
+	error?: string;
+	data?: object[];
+}
+
+export interface IExecuteNonRetrievalQueriesProps extends IDefinedAPIErrorProps {
+    connection: Connection,
+	queries: FrozenStringArray,
+    hardcodedQuery?: boolean
 }

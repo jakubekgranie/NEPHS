@@ -1,20 +1,27 @@
 import { Response } from "express";
 import {
-    type Connection,
-    createConnection,
-    type QueryError,
-    type RowDataPacket,
+	type Connection,
+	createConnection,
+	type QueryError,
+	type RowDataPacket,
 } from "mysql2/promise";
 
 import { env } from "../../core/config/env";
 
-import { throwISEError } from "../../core/API/API";
+import {
+	serveAPIResponse,
+	throwAPIError,
+	throwISEError,
+} from "../../core/API/API";
+import type {
+	IDefinedAPIErrorProps,
+	IFullAPIData,
+} from "../../core/API/API.types";
 
 import type {
-    FrozenStringArray,
-    IDatabaseCredentials,
-    IEnvironmentConfiguration,
-    IFunctionalAPIData,
+	FrozenStringArray,
+	IDatabaseCredentials,
+	IEnvironmentConfiguration,
 } from "../types/common.types";
 import { IReadQueryResult } from "../types/common.types";
 
@@ -64,20 +71,22 @@ export function isReadQueryValid(
 	return !error && !dataIsNotSet;
 }
 
-export function throwMYSQL1Error({ ip, url, res }: IFunctionalAPIData): void {
+export function throwMYSQL1Error({ ip, url, res, method }: IFullAPIData): void {
 	throwISEError({
 		ip,
 		url,
 		res,
 		errors: [errorCodes["MYSQL-1"]],
+		method,
 	});
 }
 
 export async function executeNonRetrievalQueries(
 	connection: Connection,
 	queries: FrozenStringArray,
-): Promise<FrozenStringArray> {
-	Object.freeze(queries);
+	APIProps: IFullAPIData,
+	hardcodedQuery: boolean = true,
+): Promise<boolean> {
 	const errors: string[] = [];
 
 	for (let i: number = 0; i < queries.length; i++) {
@@ -91,5 +100,28 @@ export async function executeNonRetrievalQueries(
 		}
 	}
 
-	return Object.freeze(errors);
+	const errorsOccurred: boolean = errors.length > 0;
+	if (errorsOccurred) {
+		const errorProps: IDefinedAPIErrorProps = { ...APIProps, errors };
+
+		if (hardcodedQuery) throwISEError(errorProps);
+		else throwAPIError(errorProps);
+	}
+
+	return !errorsOccurred;
+}
+
+export function serveNonRetrievalQueriesAPIResponse({
+	url,
+	res,
+	ip,
+	method,
+}: IFullAPIData) {
+	serveAPIResponse({
+		ip,
+		url,
+		method,
+		res,
+		result: "Query executed successfully!",
+	});
 }

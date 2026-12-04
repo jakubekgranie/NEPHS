@@ -4,28 +4,29 @@ import { serveAPIResponse, throwISEError } from "../../core/API/API";
 import { env } from "../../core/config/env";
 
 import {
-	type FrozenStringArray,
-	type IReadQueryResult,
-	HTTPMethods,
-	IAppModule,
-	IEnvironmentConfiguration,
+    type IReadQueryResult,
+    HTTPMethods,
+    IAppModule,
+    IEnvironmentConfiguration
 } from "../../shared/types/common.types";
 
 import type { EnumerableBase } from "../../shared/types/enumerables.types";
 import {
-	executeReadQuery,
-	getNewConnection,
+    executeReadQuery,
+    getNewConnection,
+    serveNonRetrievalQueriesAPIResponse,
 } from "../../shared/utils/databaseInteractions";
 
 import { executeNonRetrievalQueries } from "../../shared/utils/databaseInteractions";
 import {
-	makeCRUDFetchRequest,
-	presentStudentsTableComparison,
+    makeCRUDFetchRequest,
+    presentStudentsTableComparison,
 } from "./utils/databaseConnection";
 
+import { IFullAPIData } from "../../core/API/API.types";
 import {
-	isReadQueryValid,
-	throwMYSQL1Error,
+    isReadQueryValid,
+    throwMYSQL1Error,
 } from "../../shared/utils/databaseInteractions";
 
 const {
@@ -49,28 +50,21 @@ export const CRUD: IAppModule = {
 			executable: async ({ ip, url, method }, res) => {
 				const connection: Connection =
 						await getNewConnection(databaseCredentials),
-					errors = await executeNonRetrievalQueries(connection, [
-						"DROP TABLE IF EXISTS Employees;",
-						"CREATE TABLE Employees(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY);",
-					]);
-				await connection.end();
+					APIProps: IFullAPIData = { ip, url, res, method };
 
-				if (errors.length === 0)
-					serveAPIResponse({
-						ip,
-						url,
-						method,
-						res,
-						result: [],
-					});
-				else
-					throwISEError({
-						ip,
-						url,
-						method,
-						res,
-						errors,
-					});
+				if (
+					await executeNonRetrievalQueries(
+						connection,
+						[
+							"DROP TABLE IF EXISTS Employees;",
+							"CREATE TABLE Employees(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY);",
+						],
+						APIProps,
+					)
+				)
+					serveNonRetrievalQueriesAPIResponse(APIProps);
+
+				await connection.end();
 			},
 		},
 		{
@@ -132,14 +126,18 @@ export const CRUD: IAppModule = {
 						"Antoni",
 						"Sławek",
 					]),
-					errors: readonly string[] =
-						await executeNonRetrievalQueries(connection, [
-							`UPDATE Students SET Name = "${masculineNames[Math.trunc(Math.random() * masculineNames.length)]}" WHERE Id = 1;`,
-						]);
+					APIProps: IFullAPIData = { ip, url, res, method };
 
-				if (errors.length > 0)
-					throwISEError({ ip, url, method, res, errors });
-				else serveAPIResponse({ ip, url, method, res, result: [] });
+				if (
+					await executeNonRetrievalQueries(
+						connection,
+						[
+							`UPDATE Students SET Name = "${masculineNames[Math.trunc(Math.random() * masculineNames.length)]}" WHERE Id = 1;`,
+						],
+						{ ip, url, res, method },
+					)
+				)
+					serveNonRetrievalQueriesAPIResponse(APIProps);
 
 				await connection.end();
 			},
@@ -162,14 +160,18 @@ export const CRUD: IAppModule = {
 			method: HTTPMethods.DELETE,
 			executable: async ({ ip, url, method }, res) => {
 				const connection = await getNewConnection(databaseCredentials),
-					errors: FrozenStringArray =
-						await executeNonRetrievalQueries(connection, [
-							"DELETE FROM Students WHERE Id BETWEEN 2 AND 4;",
-						]);
+					APIProps: IFullAPIData = { ip, url, res, method };
 
-				if (errors.length > 0)
-					throwISEError({ ip, url, method, res, errors });
-				else serveAPIResponse({ ip, url, method, res, result: [] });
+				if (
+					await executeNonRetrievalQueries(
+						connection,
+						["DELETE FROM Students WHERE Id BETWEEN 2 AND 4;"],
+						APIProps,
+					)
+				)
+					serveNonRetrievalQueriesAPIResponse(APIProps);
+
+				await connection.end();
 			},
 		},
 		{

@@ -4,7 +4,7 @@ export interface IFullAPIDataWithQuery extends IFullAPIData {
 	query: string;
 }
 
-export type baseTypes =
+export type BaseTypes =
 	| "string"
 	| "number"
 	| "bigint"
@@ -14,8 +14,12 @@ export type baseTypes =
 	| "object"
 	| "function";
 
-export interface ITableColumnTypeTemplates {
-    column: any,
-    name: string,
-    expectedType: baseTypes
+export interface IColumn {
+	contents: any;
+	name: string;
+}
+
+export interface IColumnTypeTemplate {
+	column: IColumn;
+	expectedType: BaseTypes;
 }

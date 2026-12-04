@@ -1,28 +1,24 @@
 import { json } from "express";
 import { Connection } from "mysql2/promise";
 
+import { IFullAPIData } from "../../core/API/API.types";
 import { env } from "../../core/config/env";
 
 import {
 	HTTPMethods,
 	IAppModule,
 	IEnvironmentConfiguration,
-	IError,
 } from "../../shared/types/common.types";
+import { isRequestMalformed } from "../../shared/utils/common";
 import {
 	executeNonRetrievalQueries,
 	getNewConnection,
 	serveNonRetrievalQueriesAPIResponse,
 } from "../../shared/utils/databaseInteractions";
 
-import { isRequestMalformed } from "../../shared/utils/common";
+import { BaseTypes, IColumn } from "./types/products.types";
+import { generateColumnTypeErrorTemplates } from "./utils/common";
 import { serveProductsReadQuery } from "./utils/databaseConnection";
-
-import { IFullAPIData } from "../../core/API/API.types";
-import {
-	type baseTypes,
-	ITableColumnTypeTemplates as IColumnTypeTemplates,
-} from "./types/products.types";
 
 const {
 		products: { databaseCredentials, path },
@@ -75,50 +71,17 @@ export const products: IAppModule = {
 				{ ip, url, method, body: { Name, Category, Price, Amount } },
 				res,
 			) => {
-				const templates: IColumnTypeTemplates[] = [
-						{
-							column: Name,
-							name: "Name",
-							expectedType: "string",
-						},
-						{
-							column: Category,
-							name: "Category",
-							expectedType: "string",
-						},
-						{
-							column: Price,
-							name: "Price",
-							expectedType: "number",
-						},
-						{
-							column: Amount,
-							name: "Amount",
-							expectedType: "number",
-						},
-					],
-					errorList: IError[] = [],
-					APIProps: IFullAPIData = { ip, url, res, method };
-
-				templates.forEach(
-					({
-						column,
-						name: columnName,
-						expectedType,
-					}: IColumnTypeTemplates) => {
-						const actualType: baseTypes = typeof column;
-
-						return errorList.push({
-							predicate: actualType !== expectedType,
-							msg: `Expected "${columnName}" to be of type "${expectedType}" (is of type "${actualType}")!`,
-						});
-					},
-				);
+				const APIProps: IFullAPIData = { ip, url, res, method };
 
 				if (
 					isRequestMalformed({
 						...APIProps,
-						errorList,
+						errorList: generateColumnTypeErrorTemplates(
+							Name,
+							Category,
+							Price,
+							Amount,
+						),
 					})
 				)
 					return;
@@ -130,25 +93,119 @@ export const products: IAppModule = {
 					await executeNonRetrievalQueries(
 						connection,
 						[
-							`INSERT INTO Products(Name, Category, Price, Amount) VALUES ("${Name}", "${Category}", ${Price}, ${Amount}) `,
+							`INSERT INTO Products(Name, Category, Price, Amount) 
+                            VALUES ("${Name}", "${Category}", ${Price}, ${Amount});`,
 						],
 						APIProps,
 						false,
 					)
 				)
 					serveNonRetrievalQueriesAPIResponse(APIProps);
+
+				await connection.end();
 			},
 		},
 		{
-			path,
+			path: `${path}/:id`,
 			method: HTTPMethods.PATCH,
 			middleware: json(),
-			executable: async ({
-				ip,
-				url,
-				method,
-				body: { Name, Category, Price, Amount },
-			}) => {},
+			executable: async (
+				{
+					ip,
+					url,
+					method,
+					body: { Name, Category, Price, Amount },
+					params,
+				},
+				res,
+			) => {
+				const APIProps: IFullAPIData = { ip, url, res, method },
+					Id: number = Number.parseInt(params.id.toString());
+
+				if (
+					isRequestMalformed({
+						...APIProps,
+						errorList: [
+							{
+								predicate: isNaN(Id),
+								msg: 'The "Id" parameter must be a number!',
+							},
+							...generateColumnTypeErrorTemplates(
+								Name,
+								Category,
+								Price,
+								Amount,
+								true,
+							),
+							{
+								predicate: [
+									Name,
+									Category,
+									Price,
+									Amount,
+								].every(
+									(column: any) =>
+										typeof column === "undefined",
+								),
+								msg: "No column value is defined!",
+							},
+						],
+					})
+				)
+					return;
+
+				let columnModifications: string = "";
+
+				(
+					[
+						{ contents: Name, name: "Name" },
+						{ contents: Category, name: "Category" },
+						{ contents: Price, name: "Price" },
+						{ contents: Amount, name: "Amount" },
+					] as IColumn[]
+				).forEach(
+					(
+						{ contents, name }: IColumn,
+						index: number,
+						columns: any[],
+					) => {
+						let optionalQuotation: string;
+						const contentsType: BaseTypes = typeof contents;
+
+						switch (contentsType) {
+							case "undefined":
+								return;
+							case "string":
+								optionalQuotation = '"';
+								break;
+							default:
+								optionalQuotation = "";
+								break;
+						}
+
+						columnModifications += `${name}=${optionalQuotation}${contents}${optionalQuotation}${index !== columns.length - 1 ? "," : ""} `;
+					},
+				);
+
+				const connection: Connection =
+					await getNewConnection(databaseCredentials);
+
+				if (
+					await executeNonRetrievalQueries(
+						connection,
+						[
+							`UPDATE Products
+                            SET ${columnModifications}
+                            WHERE Id = ${Id};`,
+						],
+						APIProps,
+						false,
+					)
+				)
+					serveNonRetrievalQueriesAPIResponse(APIProps);
+
+				await connection.end();
+			},
 		},
 	]),
 };

@@ -1,9 +1,6 @@
 import { throwAPIError } from "../../core/API/API";
-import type {
-	IError,
-	FrozenStringArray,
-	IRequestValidationAPIData,
-} from "../types/common.types";
+import { IFullAPIData } from "../../core/API/API.types";
+import type { IError, FrozenStringArray } from "../types/common.types";
 
 export function getCurrentTimeString(): string {
 	const date: Date = new Date(),
@@ -12,12 +9,10 @@ export function getCurrentTimeString(): string {
 	return `${zeroFill(date.getHours())}:${zeroFill(date.getMinutes())}:${zeroFill(date.getSeconds())} ${zeroFill(date.getDate())}.${zeroFill(date.getMonth())}.${date.getFullYear()}`;
 }
 
-export function isRequestMalformed({
-	ip,
-	url,
-	res,
-	errorList,
-}: IRequestValidationAPIData): boolean {
+export function isRequestMalformed(
+	APIProps: IFullAPIData,
+	errorList: IError[],
+): boolean {
 	const errors: FrozenStringArray = Object.freeze(
 			errorList
 				.filter((error: IError) => error.predicate)
@@ -25,7 +20,7 @@ export function isRequestMalformed({
 		),
 		errorsOccurred: boolean = errors.length > 0;
 
-	if (errorsOccurred) throwAPIError({ ip, url, res, errors });
+	if (errorsOccurred) throwAPIError({ ...APIProps, errors });
 
 	return errorsOccurred;
 }

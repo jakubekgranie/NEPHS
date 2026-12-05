@@ -1,9 +1,9 @@
-import type { Connection } from "mysql2/promise";
-
 import { serveAPIResponse } from "../../../core/API/API";
+import { IFullAPIData } from "../../../core/API/API.types";
 import { env } from "../../../core/config/env";
 
 import type {
+	ConnectionAttempt,
 	IEnvironmentConfiguration,
 	IReadQueryResult,
 } from "../../../shared/types/common.types";
@@ -14,25 +14,26 @@ import {
 	isReadQueryValid,
 } from "../../../shared/utils/databaseInteractions";
 
-import { IFullAPIDataWithQuery } from "../types/products.types";
-
 const {
 	products: { databaseCredentials },
 }: IEnvironmentConfiguration = env;
 
-export async function serveProductsReadQuery({
-	url,
-	res,
-	query,
-	ip,
-	method,
-}: IFullAPIDataWithQuery) {
-	const connection: Connection = await getNewConnection(databaseCredentials),
-		{ data, error }: IReadQueryResult = await executeReadQuery(
-			connection,
-			query,
-		);
+export async function serveProductsReadQuery(
+	APIProps: IFullAPIData,
+	query: string,
+): Promise<void> {
+	const connection: ConnectionAttempt = await getNewConnection(
+		APIProps,
+		databaseCredentials,
+	);
 
-	if (isReadQueryValid(url, res, data, error, ip))
-		serveAPIResponse({ ip, url, res, method, result: data });
+	if (!connection) return;
+
+	const { data, error }: IReadQueryResult = await executeReadQuery(
+		connection,
+		query,
+	);
+
+	if (isReadQueryValid(APIProps, data, error))
+		serveAPIResponse({ ...APIProps, result: data });
 }

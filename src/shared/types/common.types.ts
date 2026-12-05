@@ -1,7 +1,7 @@
 import type { Request, RequestHandler, Response } from "express";
 import { Connection } from "mysql2/promise";
 
-import { IDefinedAPIErrorProps, IFullAPIData } from "../../core/API/API.types";
+import { IDefinedAPIErrorProps } from "../../core/API/API.types";
 
 import { Enumerable, EnumerableBase } from "./enumerables.types";
 
@@ -14,10 +14,6 @@ export interface IFunctionalAPIData {
 	url: string;
 	res: Response;
 	ip?: string;
-}
-
-export interface IRequestValidationAPIData extends IFullAPIData {
-    errorList: IError[];
 }
 
 interface IConnectionCredentials {
@@ -87,7 +83,9 @@ export interface IReadQueryResult {
 }
 
 export interface IExecuteNonRetrievalQueriesProps extends IDefinedAPIErrorProps {
-    connection: Connection,
-	queries: FrozenStringArray,
-    hardcodedQuery?: boolean
+	connection: Connection;
+	queries: FrozenStringArray;
+	hardcodedQuery?: boolean;
 }
+
+export type ConnectionAttempt = Connection | null;

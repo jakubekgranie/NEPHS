@@ -1,28 +1,30 @@
 import { json } from "express";
-import { Connection } from "mysql2/promise";
 
 import { IFullAPIData } from "../../core/API/API.types";
 import { env } from "../../core/config/env";
 
 import {
-	HTTPMethods,
-	IAppModule,
-	IEnvironmentConfiguration,
+    ConnectionAttempt,
+    HTTPMethods,
+    IAppModule,
+    IEnvironmentConfiguration,
 } from "../../shared/types/common.types";
 import { isRequestMalformed } from "../../shared/utils/common";
 import {
-	executeNonRetrievalQueries,
-	getNewConnection,
-	serveNonRetrievalQueriesAPIResponse,
+    executeNonRetrievalQueries,
+    getNewConnection,
+    serveNonRetrievalQueriesAPIResponse,
 } from "../../shared/utils/databaseInteractions";
 
 import { BaseTypes, IColumn } from "./types/products.types";
+
 import { generateColumnTypeErrorTemplates } from "./utils/common";
 import { serveProductsReadQuery } from "./utils/databaseConnection";
 
 const {
 		products: { databaseCredentials, path },
 	}: IEnvironmentConfiguration = env,
+	idParameterPath: string = `${path}/:id`,
 	baseQuery: string =
 		"SELECT Id, Name, Category, Price, Amount FROM Products";
 
@@ -33,12 +35,7 @@ export const products: IAppModule = {
 		{
 			path: `${path}`,
 			executable: async ({ ip, url }, res): Promise<void> =>
-				await serveProductsReadQuery({
-					url,
-					res,
-					query: baseQuery,
-					ip,
-				}),
+				await serveProductsReadQuery({ ip, url, res }, baseQuery),
 		},
 		{
 			path: `${path}/id/:id`,
@@ -46,22 +43,18 @@ export const products: IAppModule = {
 				{ ip, url, params: { id } },
 				res,
 			): Promise<void> =>
-				await serveProductsReadQuery({
-					url,
-					res,
-					query: `${baseQuery} WHERE Id = ${id};`,
-					ip,
-				}),
+				await serveProductsReadQuery(
+					{ ip, url, res },
+					`${baseQuery} WHERE Id = ${id};`,
+				),
 		},
 		{
 			path: `${path}/search`,
 			executable: async ({ ip, url, query: { q } }, res): Promise<void> =>
-				await serveProductsReadQuery({
-					url,
-					res,
-					query: `${baseQuery}${q ? ` WHERE Name LIKE "%${q}%"` : ""};`,
-					ip,
-				}),
+				await serveProductsReadQuery(
+					{ ip, url, res },
+					`${baseQuery}${q ? ` WHERE Name LIKE "%${q}%"` : ""};`,
+				),
 		},
 		{
 			path,
@@ -74,20 +67,24 @@ export const products: IAppModule = {
 				const APIProps: IFullAPIData = { ip, url, res, method };
 
 				if (
-					isRequestMalformed({
-						...APIProps,
-						errorList: generateColumnTypeErrorTemplates(
+					isRequestMalformed(
+						APIProps,
+						generateColumnTypeErrorTemplates(
 							Name,
 							Category,
 							Price,
 							Amount,
 						),
-					})
+					)
 				)
 					return;
 
-				const connection: Connection =
-					await getNewConnection(databaseCredentials);
+				const connection: ConnectionAttempt = await getNewConnection(
+					{ ip, url, res, method },
+					databaseCredentials,
+				);
+
+				if (!connection) return;
 
 				if (
 					await executeNonRetrievalQueries(
@@ -106,7 +103,7 @@ export const products: IAppModule = {
 			},
 		},
 		{
-			path: `${path}/:id`,
+			path: idParameterPath,
 			method: HTTPMethods.PATCH,
 			middleware: json(),
 			executable: async (
@@ -123,34 +120,25 @@ export const products: IAppModule = {
 					Id: number = Number.parseInt(params.id.toString());
 
 				if (
-					isRequestMalformed({
-						...APIProps,
-						errorList: [
-							{
-								predicate: isNaN(Id),
-								msg: 'The "Id" parameter must be a number!',
-							},
-							...generateColumnTypeErrorTemplates(
-								Name,
-								Category,
-								Price,
-								Amount,
-								true,
+					isRequestMalformed(APIProps, [
+						{
+							predicate: isNaN(Id),
+							msg: 'The "Id" parameter must be a number!',
+						},
+						...generateColumnTypeErrorTemplates(
+							Name,
+							Category,
+							Price,
+							Amount,
+							true,
+						),
+						{
+							predicate: [Name, Category, Price, Amount].every(
+								(column: any) => typeof column === "undefined",
 							),
-							{
-								predicate: [
-									Name,
-									Category,
-									Price,
-									Amount,
-								].every(
-									(column: any) =>
-										typeof column === "undefined",
-								),
-								msg: "No column value is defined!",
-							},
-						],
-					})
+							msg: "No column value is defined!",
+						},
+					])
 				)
 					return;
 
@@ -187,8 +175,12 @@ export const products: IAppModule = {
 					},
 				);
 
-				const connection: Connection =
-					await getNewConnection(databaseCredentials);
+				const connection: ConnectionAttempt = await getNewConnection(
+					APIProps,
+					databaseCredentials,
+				);
+
+				if (!connection) return;
 
 				if (
 					await executeNonRetrievalQueries(
@@ -206,6 +198,12 @@ export const products: IAppModule = {
 
 				await connection.end();
 			},
+		},
+		{
+			path: idParameterPath,
+			method: HTTPMethods.DELETE,
+			middleware: json(),
+			executable: () => {},
 		},
 	]),
 };

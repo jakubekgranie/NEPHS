@@ -1,9 +1,3 @@
-import { IFullAPIData } from "../../../core/API/API.types";
-
-export interface IFullAPIDataWithQuery extends IFullAPIData {
-	query: string;
-}
-
 export type BaseTypes =
 	| "string"
 	| "number"

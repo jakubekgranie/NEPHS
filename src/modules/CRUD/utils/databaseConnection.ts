@@ -1,28 +1,29 @@
-import { Response } from "express";
-import type { Connection } from "mysql2/promise";
 
 import {
-	serveAPIResponse,
-	throwAPIError,
-	throwISEError,
+    serveAPIResponse,
+    throwAPIError,
+    throwISEError,
 } from "../../../core/API/API";
 import { env } from "../../../core/config/env";
 
 import {
-	HTTPMethods,
-	IEnvironmentConfiguration,
-	type FrozenStringArray,
+    HTTPMethods,
+    IEnvironmentConfiguration,
+    type FrozenStringArray,
 } from "../../../shared/types/common.types";
 import type { Enumerable } from "../../../shared/types/enumerables.types";
 import {
-	executeReadQuery,
-	getNewConnection,
-	isReadQueryValid,
-	throwMYSQL1Error,
+    executeReadQuery,
+    getNewConnection,
+    isReadQueryValid,
+    throwMYSQL1Error,
 } from "../../../shared/utils/databaseInteractions";
 
-import type { IReadQueryResult } from "../../../shared/types/common.types";
-import type { IMakeFetchRequestProps } from "../types/CRUD.types";
+import { IFullAPIData } from "../../../core/API/API.types";
+import type {
+    ConnectionAttempt,
+    IReadQueryResult,
+} from "../../../shared/types/common.types";
 
 const {
 	port,
@@ -36,13 +37,11 @@ export async function getFetchErrors(
 	return Object.freeze(((await response.json()).errors as string[]) || []);
 }
 
-export async function makeFetchRequest({
-	path,
-	url,
-	res,
-	ip,
-	method = HTTPMethods.GET,
-}: IMakeFetchRequestProps): Promise<boolean> {
+export async function makeFetchRequest(
+	path: string,
+	APIProps: IFullAPIData,
+	method: Enumerable<string> = HTTPMethods.GET,
+): Promise<boolean> {
 	try {
 		const errors = await getFetchErrors(
 				await fetch(`http://127.0.0.1:${port}${path}/`, {
@@ -52,24 +51,28 @@ export async function makeFetchRequest({
 			),
 			errorsOccurred: boolean = errors.length > 0;
 
-		if (errorsOccurred) throwISEError({ ip, url, res, errors, method });
+		if (errorsOccurred) throwISEError({ ...APIProps, errors });
 
 		return !errorsOccurred;
 	} catch (error: any) {
 		throwISEError({
-			ip,
-			url,
-			res,
+			...APIProps,
 			errors: Object.freeze([(error as Error).message]),
-			method,
 		});
 
 		return false;
 	}
 }
 
-export async function getStudentsTableContents(): Promise<IReadQueryResult> {
-	let connection: Connection = await getNewConnection(database);
+export async function getStudentsTableContents(
+	APIProps: IFullAPIData,
+): Promise<IReadQueryResult> {
+	const connection: ConnectionAttempt = await getNewConnection(
+		APIProps,
+		database,
+	);
+	if (!connection) return {};
+
 	const studentsContentsQuery: string = "SELECT * FROM Students;",
 		contents: IReadQueryResult = await executeReadQuery(
 			connection,
@@ -80,55 +83,35 @@ export async function getStudentsTableContents(): Promise<IReadQueryResult> {
 	return contents;
 }
 
-export async function makeCRUDFetchRequest({
-	path,
-	url,
-	res,
-	ip,
-	method,
-}: IMakeFetchRequestProps): Promise<boolean> {
-	return await makeFetchRequest({
-		path: `${env.CRUD.path}${path}`,
-		url,
-		res,
-		ip,
-		method,
-	});
+export async function makeCRUDFetchRequest(
+	path: string,
+	APIProps: IFullAPIData,
+	method?: string,
+): Promise<boolean> {
+	return await makeFetchRequest(`${env.CRUD.path}${path}`, APIProps, method);
 }
 
 export async function presentStudentsTableComparison(
+	APIProps: IFullAPIData,
 	path: string,
-	method: Enumerable<string>,
-	res: Response,
-	url: string,
-	ip?: string,
+	method?: Enumerable<string>,
 ): Promise<void> {
-	const { data, error }: IReadQueryResult = await getStudentsTableContents();
-	if (!isReadQueryValid(url, res, data, error, ip)) return;
+	const { data, error }: IReadQueryResult =
+		await getStudentsTableContents(APIProps);
+	if (!isReadQueryValid(APIProps, data, error)) return;
 
-	if (
-		!(await makeCRUDFetchRequest({
-			path,
-			url,
-			res,
-			ip,
-			method,
-		}))
-	)
-		return;
+	if (!(await makeCRUDFetchRequest(path, APIProps, method))) return;
 
-	const after: IReadQueryResult = await getStudentsTableContents();
-	if (after.error) throwAPIError({ ip, url, res, errors: [after.error] });
+	const after: IReadQueryResult = await getStudentsTableContents(APIProps);
+	if (after.error) throwAPIError({ ...APIProps, errors: [after.error] });
 	else if (after.data) {
 		serveAPIResponse({
-			ip,
-			url,
-			res,
+			...APIProps,
 			result: {
 				before: data,
 				after: after.data,
 			},
 		});
 		return;
-	} else throwMYSQL1Error({ ip, url, res });
+	} else throwMYSQL1Error(APIProps);
 }

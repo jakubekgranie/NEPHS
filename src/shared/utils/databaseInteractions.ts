@@ -1,4 +1,3 @@
-import { Response } from "express";
 import {
 	type Connection,
 	createConnection,
@@ -19,20 +18,33 @@ import type {
 } from "../../core/API/API.types";
 
 import type {
+	ConnectionAttempt,
 	FrozenStringArray,
 	IDatabaseCredentials,
 	IEnvironmentConfiguration,
+	IReadQueryResult,
 } from "../types/common.types";
-import { IReadQueryResult } from "../types/common.types";
 
 const {
 	shared: { errorCodes, connectionCredentials },
 }: IEnvironmentConfiguration = env;
 
 export async function getNewConnection(
+	APIProps: IFullAPIData,
 	database: IDatabaseCredentials,
-): Promise<Connection> {
-	return await createConnection({ ...connectionCredentials, ...database });
+): Promise<ConnectionAttempt> {
+	let connectionAttempt: ConnectionAttempt = null;
+
+	try {
+		connectionAttempt = await createConnection({
+			...connectionCredentials,
+			...database,
+		});
+	} catch (err: any) {
+		throwISEError({ ...APIProps, errors: err });
+	}
+
+	return connectionAttempt;
 }
 
 export async function executeReadQuery(
@@ -58,26 +70,21 @@ export function parseMySQLError(
 }
 
 export function isReadQueryValid(
-	url: string,
-	res: Response,
+	APIProps: IFullAPIData,
 	data?: object[],
 	error?: string,
-	ip?: string,
 ): boolean {
 	const dataIsNotSet: boolean = typeof data === "undefined";
-	if (error) throwISEError({ ip, url, res, errors: [error] });
-	else if (dataIsNotSet) throwMYSQL1Error({ ip, url, res });
+	if (error) throwISEError({ ...APIProps, errors: [error] });
+	else if (dataIsNotSet) throwMYSQL1Error(APIProps);
 
 	return !error && !dataIsNotSet;
 }
 
-export function throwMYSQL1Error({ ip, url, res, method }: IFullAPIData): void {
+export function throwMYSQL1Error(APIProps: IFullAPIData): void {
 	throwISEError({
-		ip,
-		url,
-		res,
+		...APIProps,
 		errors: [errorCodes["MYSQL-1"]],
-		method,
 	});
 }
 

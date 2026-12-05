@@ -1,33 +1,30 @@
-import type { Connection } from "mysql2/promise";
-
+import type { IFullAPIData } from "../../core/API/API.types";
 import { serveAPIResponse, throwISEError } from "../../core/API/API";
+
 import { env } from "../../core/config/env";
 
 import {
     type IReadQueryResult,
+    ConnectionAttempt,
     HTTPMethods,
     IAppModule,
-    IEnvironmentConfiguration
+    IEnvironmentConfiguration,
 } from "../../shared/types/common.types";
-
 import type { EnumerableBase } from "../../shared/types/enumerables.types";
+
 import {
     executeReadQuery,
     getNewConnection,
     serveNonRetrievalQueriesAPIResponse,
+    executeNonRetrievalQueries,
+    isReadQueryValid,
+    throwMYSQL1Error,
 } from "../../shared/utils/databaseInteractions";
 
-import { executeNonRetrievalQueries } from "../../shared/utils/databaseInteractions";
 import {
     makeCRUDFetchRequest,
     presentStudentsTableComparison,
 } from "./utils/databaseConnection";
-
-import { IFullAPIData } from "../../core/API/API.types";
-import {
-    isReadQueryValid,
-    throwMYSQL1Error,
-} from "../../shared/utils/databaseInteractions";
 
 const {
 		CRUD: { databaseCredentials, path },
@@ -48,9 +45,13 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.create,
 			method: HTTPMethods.POST,
 			executable: async ({ ip, url, method }, res) => {
-				const connection: Connection =
-						await getNewConnection(databaseCredentials),
-					APIProps: IFullAPIData = { ip, url, res, method };
+				const APIProps: IFullAPIData = { ip, url, res, method },
+					connection: ConnectionAttempt = await getNewConnection(
+						APIProps,
+						databaseCredentials,
+					);
+
+				if (!connection) return;
 
 				if (
 					await executeNonRetrievalQueries(
@@ -70,25 +71,31 @@ export const CRUD: IAppModule = {
 		{
 			path: CRUDPaths.create,
 			executable: async ({ ip, url }, res) => {
+				const APIProps: IFullAPIData = { ip, url, res };
 				if (
-					!(await makeCRUDFetchRequest({
-						path: "/create",
-						url,
-						res,
-						ip,
-						method: HTTPMethods.POST,
-					}))
+					!(await makeCRUDFetchRequest(
+						"/create",
+						APIProps,
+						HTTPMethods.POST,
+					))
 				)
 					return;
 
-				const connection = await getNewConnection(databaseCredentials),
-					{ error, data }: IReadQueryResult = await executeReadQuery(
+				const connection: ConnectionAttempt = await getNewConnection(
+					APIProps,
+					databaseCredentials,
+				);
+
+				if (!connection) return;
+
+				const { data, error }: IReadQueryResult =
+					await executeReadQuery(
 						connection,
 						'SHOW TABLES LIKE "Employees";',
 					);
 
-				if (isReadQueryValid(url, res, data, error, ip))
-					serveAPIResponse({ ip, url, res, result: data });
+				if (isReadQueryValid(APIProps, data, error))
+					serveAPIResponse({ ...APIProps, result: data });
 
 				await connection.end();
 			},
@@ -98,17 +105,25 @@ export const CRUD: IAppModule = {
 		{
 			path: CRUDPaths.read,
 			executable: async ({ ip, url }, res) => {
-				const connection = await getNewConnection(databaseCredentials),
-					{ data, error }: IReadQueryResult = await executeReadQuery(
+				const APIProps: IFullAPIData = { ip, url, res },
+					connection: ConnectionAttempt = await getNewConnection(
+						APIProps,
+						databaseCredentials,
+					);
+
+				if (!connection) return;
+
+				const { data, error }: IReadQueryResult =
+					await executeReadQuery(
 						connection,
 						"SELECT * FROM STUDENTS;",
 					);
 
 				if (typeof error !== "undefined")
-					throwISEError({ ip, url, res, errors: [error] });
+					throwISEError({ ...APIProps, errors: [error] });
 				else if (typeof data !== "undefined")
-					serveAPIResponse({ ip, url, res, result: data });
-				else throwMYSQL1Error({ ip, url, res });
+					serveAPIResponse({ ...APIProps, result: data });
+				else throwMYSQL1Error(APIProps);
 
 				await connection.end();
 			},
@@ -119,14 +134,19 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.update,
 			method: HTTPMethods.PATCH,
 			executable: async ({ ip, url, method }, res) => {
-				const connection: Connection =
-						await getNewConnection(databaseCredentials),
-					masculineNames: readonly string[] = Object.freeze([
-						"Marian",
-						"Antoni",
-						"Sławek",
-					]),
-					APIProps: IFullAPIData = { ip, url, res, method };
+				const APIProps: IFullAPIData = { ip, url, res, method },
+					connection: ConnectionAttempt = await getNewConnection(
+						APIProps,
+						databaseCredentials,
+					);
+
+				if (!connection) return;
+
+				const masculineNames: readonly string[] = Object.freeze([
+					"Marian",
+					"Antoni",
+					"Sławek",
+				]);
 
 				if (
 					await executeNonRetrievalQueries(
@@ -146,11 +166,9 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.update,
 			executable: async ({ ip, url }, res) =>
 				await presentStudentsTableComparison(
+					{ ip, url, res },
 					"/update",
 					HTTPMethods.PATCH,
-					res,
-					url,
-					ip,
 				),
 		},
 
@@ -159,8 +177,13 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.delete,
 			method: HTTPMethods.DELETE,
 			executable: async ({ ip, url, method }, res) => {
-				const connection = await getNewConnection(databaseCredentials),
-					APIProps: IFullAPIData = { ip, url, res, method };
+				const APIProps: IFullAPIData = { ip, url, res, method },
+					connection: ConnectionAttempt = await getNewConnection(
+						APIProps,
+						databaseCredentials,
+					);
+
+				if (!connection) return;
 
 				if (
 					await executeNonRetrievalQueries(
@@ -178,11 +201,9 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.delete,
 			executable: async ({ ip, url }, res) =>
 				await presentStudentsTableComparison(
+					{ ip, url, res },
 					"/delete",
-					"DELETE",
-					res,
-					url,
-					ip,
+					HTTPMethods.DELETE,
 				),
 		},
 	]),

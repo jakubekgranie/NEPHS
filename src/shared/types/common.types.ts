@@ -5,7 +5,7 @@ import { IDefinedAPIErrorProps } from "../../core/API/API.types";
 
 import { Enumerable, EnumerableBase } from "./enumerables.types";
 
-export interface IError {
+export interface IValidationRule {
 	predicate: boolean;
 	msg: string;
 }
@@ -89,3 +89,8 @@ export interface IExecuteNonRetrievalQueriesProps extends IDefinedAPIErrorProps 
 }
 
 export type ConnectionAttempt = Connection | null;
+
+export interface IDissectedVariable {
+    contents: any;
+    name: string;
+}

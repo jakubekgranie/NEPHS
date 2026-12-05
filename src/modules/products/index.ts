@@ -16,10 +16,12 @@ import {
     serveNonRetrievalQueriesAPIResponse,
 } from "../../shared/utils/databaseInteractions";
 
-import { BaseTypes, IColumn } from "./types/products.types";
+import { IDissectedVariable } from "../../shared/types/common.types";
+import { getNumberValidationRule } from "../../shared/utils/common";
+import { generateColumnTypeValidationRules } from "./utils/common";
 
-import { generateColumnTypeErrorTemplates } from "./utils/common";
 import { serveProductsReadQuery } from "./utils/databaseConnection";
+import { BaseTypes } from "./types/products.types";
 
 const {
 		products: { databaseCredentials, path },
@@ -65,11 +67,10 @@ export const products: IAppModule = {
 				res,
 			) => {
 				const APIProps: IFullAPIData = { ip, url, res, method };
-
 				if (
 					isRequestMalformed(
 						APIProps,
-						generateColumnTypeErrorTemplates(
+						generateColumnTypeValidationRules(
 							Name,
 							Category,
 							Price,
@@ -117,15 +118,12 @@ export const products: IAppModule = {
 				res,
 			) => {
 				const APIProps: IFullAPIData = { ip, url, res, method },
-					Id: number = Number.parseInt(params.id.toString());
+					id: number = Number.parseInt(params.id.toString());
 
 				if (
 					isRequestMalformed(APIProps, [
-						{
-							predicate: isNaN(Id),
-							msg: 'The "Id" parameter must be a number!',
-						},
-						...generateColumnTypeErrorTemplates(
+						getNumberValidationRule({ contents: id, name: "id" }),
+						...generateColumnTypeValidationRules(
 							Name,
 							Category,
 							Price,
@@ -150,10 +148,10 @@ export const products: IAppModule = {
 						{ contents: Category, name: "Category" },
 						{ contents: Price, name: "Price" },
 						{ contents: Amount, name: "Amount" },
-					] as IColumn[]
+					] as IDissectedVariable[]
 				).forEach(
 					(
-						{ contents, name }: IColumn,
+						{ contents, name }: IDissectedVariable,
 						index: number,
 						columns: any[],
 					) => {
@@ -188,7 +186,7 @@ export const products: IAppModule = {
 						[
 							`UPDATE Products
                             SET ${columnModifications}
-                            WHERE Id = ${Id};`,
+                            WHERE Id = ${id};`,
 						],
 						APIProps,
 						false,
@@ -202,8 +200,36 @@ export const products: IAppModule = {
 		{
 			path: idParameterPath,
 			method: HTTPMethods.DELETE,
-			middleware: json(),
-			executable: () => {},
+			executable: async ({ ip, url, method, params }, res) => {
+				const APIProps: IFullAPIData = { ip, url, res, method },
+					id: number = Number.parseInt(params.id.toString());
+
+				if (
+					isRequestMalformed(APIProps, [
+						getNumberValidationRule({ contents: id, name: "id" }),
+					])
+				)
+					return;
+
+				const connection: ConnectionAttempt = await getNewConnection(
+					APIProps,
+					databaseCredentials,
+				);
+
+				if (!connection) return;
+
+				if (
+					await executeNonRetrievalQueries(
+						connection,
+						[`DELETE FROM Products WHERE Id = ${id};`],
+						APIProps,
+						false,
+					)
+				)
+					serveNonRetrievalQueriesAPIResponse(APIProps);
+
+				await connection.end();
+			},
 		},
 	]),
 };

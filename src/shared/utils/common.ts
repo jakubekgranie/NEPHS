@@ -1,6 +1,11 @@
 import { throwAPIError } from "../../core/API/API";
 import { IFullAPIData } from "../../core/API/API.types";
-import type { IError, FrozenStringArray } from "../types/common.types";
+
+import type {
+    FrozenStringArray,
+    IDissectedVariable,
+    IValidationRule,
+} from "../types/common.types";
 
 export function getCurrentTimeString(): string {
 	const date: Date = new Date(),
@@ -11,16 +16,26 @@ export function getCurrentTimeString(): string {
 
 export function isRequestMalformed(
 	APIProps: IFullAPIData,
-	errorList: IError[],
+	errorList: IValidationRule[],
 ): boolean {
 	const errors: FrozenStringArray = Object.freeze(
 			errorList
-				.filter((error: IError) => error.predicate)
-				.map((error: IError) => error.msg),
+				.filter((error: IValidationRule) => error.predicate)
+				.map((error: IValidationRule) => error.msg),
 		),
 		errorsOccurred: boolean = errors.length > 0;
 
 	if (errorsOccurred) throwAPIError({ ...APIProps, errors });
 
 	return errorsOccurred;
+}
+
+export function getNumberValidationRule({
+	contents,
+	name,
+}: IDissectedVariable): IValidationRule {
+	return {
+		predicate: isNaN(contents),
+		msg: `The "${name}" parameter must be a number!`,
+	};
 }

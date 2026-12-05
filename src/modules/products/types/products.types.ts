@@ -1,3 +1,5 @@
+import { IDissectedVariable } from "../../../shared/types/common.types";
+
 export type BaseTypes =
 	| "string"
 	| "number"
@@ -8,12 +10,7 @@ export type BaseTypes =
 	| "object"
 	| "function";
 
-export interface IColumn {
-	contents: any;
-	name: string;
-}
-
 export interface IColumnTypeTemplate {
-	column: IColumn;
+	column: IDissectedVariable;
 	expectedType: BaseTypes;
 }

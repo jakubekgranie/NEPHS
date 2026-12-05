@@ -1,15 +1,15 @@
-import type { IError } from "../../../shared/types/common.types";
+import type { IValidationRule } from "../../../shared/types/common.types";
 
 import type { BaseTypes, IColumnTypeTemplate } from "../types/products.types";
 
-export function generateColumnTypeErrorTemplates(
+export function generateColumnTypeValidationRules(
 	Name: any,
 	Category: any,
 	Price: any,
 	Amount: any,
 	optional: boolean = false,
-): IError[] {
-	const errorList: IError[] = [];
+): IValidationRule[] {
+	const errorList: IValidationRule[] = [];
 
 	(
 		[

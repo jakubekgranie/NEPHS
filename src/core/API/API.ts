@@ -1,5 +1,5 @@
-import { HTTPMethods, StatusCode } from "../../shared/types/common.types";
-import getCurrentTimeString from "../../shared/utils/time";
+import { HTTPMethods, HTTPStatusCode } from "../../shared/types/common.types";
+import { getCurrentTimeString } from "../../shared/utils/common";
 
 import {
     IAPIErrorProps,
@@ -40,7 +40,7 @@ export function serveAPIResponse({
 		url,
 		method,
 		res,
-		statusCode: StatusCode.OK,
+		statusCode: HTTPStatusCode.OK,
 		msg: result,
 		logMsg: "Response sent",
 	});
@@ -50,9 +50,9 @@ export function throwAPIError({
 	ip,
 	url,
 	res,
-	errors,
 	method,
-	statusCode = StatusCode.BadRequest,
+	errors,
+	statusCode = HTTPStatusCode.BadRequest,
 }: IAPIErrorProps): void {
 	makeAPIResponse({
 		ip,
@@ -78,6 +78,6 @@ export function throwISEError({
 		res,
 		errors,
 		method,
-		statusCode: StatusCode.InternalServerError,
+		statusCode: HTTPStatusCode.InternalServerError,
 	});
 }

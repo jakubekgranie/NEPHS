@@ -1,26 +1,54 @@
-import type { Request, Response, RequestHandler } from "express";
-import type { ConnectionOptions } from "mysql2";
+import type { Request, RequestHandler, Response } from "express";
+import { Connection } from "mysql2/promise";
+
+import { IDefinedAPIErrorProps } from "../../core/API/API.types";
 
 import { Enumerable, EnumerableBase } from "./enumerables.types";
 
+export interface IValidationRule {
+	predicate: boolean;
+	msg: string;
+}
+
 export interface IFunctionalAPIData {
-	ip: string | undefined;
 	url: string;
 	res: Response;
+	ip?: string;
+}
+
+interface IConnectionCredentials {
+	host: string;
+	multipleStatements?: boolean;
+}
+
+export interface IDatabaseCredentials {
+	database: string;
+	user: string;
+	password?: string;
+}
+
+interface IQueryingModule {
+	databaseCredentials: IDatabaseCredentials;
+	path: string;
 }
 
 export interface IEnvironmentConfiguration {
 	port: number;
-	errorCodes: { [key: string]: string };
-	FileSystem: { path: string };
-	connectionCredentials: ConnectionOptions;
-	CRUDPath: string;
-	defaultFetchHeaders: RequestInit["headers"];
+	shared: {
+		connectionCredentials: IConnectionCredentials;
+		errorCodes: { [key: string]: string };
+		defaultFetchHeaders: RequestInit["headers"];
+	};
+	fileManipulation: {
+		storage: string;
+	};
+	CRUD: IQueryingModule;
+	products: IQueryingModule;
 }
 
-export type ErrorList = readonly string[];
+export type FrozenStringArray = readonly string[];
 
-export const StatusCode: EnumerableBase<number> = Object.freeze({
+export const HTTPStatusCode: EnumerableBase<number> = Object.freeze({
 	OK: 200,
 	Created: 201,
 	FailedDependency: 424,
@@ -47,4 +75,22 @@ export interface IAppModule {
 	id: number;
 	name: string;
 	routeSet: readonly IRouteSet[];
+}
+
+export interface IReadQueryResult {
+	error?: string;
+	data?: object[];
+}
+
+export interface IExecuteNonRetrievalQueriesProps extends IDefinedAPIErrorProps {
+	connection: Connection;
+	queries: FrozenStringArray;
+	hardcodedQuery?: boolean;
+}
+
+export type ConnectionAttempt = Connection | null;
+
+export interface IDissectedVariable {
+    contents: any;
+    name: string;
 }

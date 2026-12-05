@@ -1,17 +1,18 @@
 import express, { type Express } from "express";
 
 import { env } from "./core/config/env";
-import getCurrentTimeString from "./shared/utils/time";
 
 import {
-	HTTPMethods,
-	IAppModule,
-	IRouteSet,
+    HTTPMethods,
+    IAppModule,
+    IRouteSet,
 } from "./shared/types/common.types";
+import { getCurrentTimeString } from "./shared/utils/common";
 
 import { alpha } from "./modules/alpha";
 import { CRUD } from "./modules/CRUD";
 import { fileManipulation } from "./modules/fileManipulation";
+import { products } from "./modules/products";
 
 const { port } = env,
 	app: Express = express();
@@ -20,6 +21,7 @@ app.listen(port, (): void => {
 	console.log();
 
 	const startupLogs: string[] = [
+			"",
 			"NEPHS",
 			"Node.js Educational Project Host Server",
 			"by starstruckjacob",
@@ -33,17 +35,16 @@ app.listen(port, (): void => {
 	interface IRouteLog {
 		path: string;
 		method: string;
-		textVariableLength: number;
 	}
 
 	interface IModuleRouteLogs {
 		maxLength: number;
-		maxMethodLength: number;
-		logs: IRouteLog[];
+		contents: IRouteLog[];
 	}
+
 	let moduleRouteLogs: IModuleRouteLogs;
 
-	[alpha, CRUD, fileManipulation].forEach(
+	[alpha, CRUD, fileManipulation, products].forEach(
 		({ id, name, routeSet }: IAppModule) => {
 			if (!usedIds.has(id)) usedIds.add(id);
 			else throw new Error("[MOD_ID] A duplicate module ID was found!");
@@ -52,7 +53,7 @@ app.listen(port, (): void => {
 				startupLogs.push(line),
 			);
 
-			moduleRouteLogs = { maxLength: 0, maxMethodLength: 3, logs: [] };
+			moduleRouteLogs = { maxLength: 0, contents: [] };
 
 			routeSet.forEach(
 				({
@@ -89,33 +90,25 @@ app.listen(port, (): void => {
 							break;
 						default:
 							throw new Error(
-								`[METHOD] An undefined HTTP method (${method}) was used in route creation!`,
+								`[METHOD] An unimplemented HTTP method (${method}) was used in route creation!`,
 							);
 					}
 
-					const methodLength: number = method.length,
-						textVariableLength: number = path.length + methodLength;
+					const pathLength: number = path.length;
 
-					if (textVariableLength > moduleRouteLogs.maxLength)
-						moduleRouteLogs.maxLength = textVariableLength;
+					if (pathLength > moduleRouteLogs.maxLength)
+						moduleRouteLogs.maxLength = pathLength;
 
-					if (methodLength > moduleRouteLogs.maxMethodLength)
-						moduleRouteLogs.maxMethodLength = methodLength;
-
-					moduleRouteLogs.logs.push({
+					moduleRouteLogs.contents.push({
 						path,
 						method,
-						textVariableLength,
 					});
 				},
 			);
 
-			const { maxLength, maxMethodLength, logs }: IModuleRouteLogs =
-				moduleRouteLogs;
-
-			logs.forEach(({ path, method, textVariableLength }: IRouteLog) =>
+			moduleRouteLogs.contents.forEach(({ path, method }: IRouteLog) =>
 				startupLogs.push(
-					`╰ Installed "${path}"${" ".repeat(Math.max(0, maxLength - textVariableLength - maxMethodLength + 3) + 2)}[${method}]`,
+					`╰ Installed "${path}"${" ".repeat(moduleRouteLogs.maxLength - path.length + 2)}[${method}]`,
 				),
 			);
 		},
@@ -126,21 +119,19 @@ app.listen(port, (): void => {
 		if (length > maxLength) maxLength = length;
 	});
 
-	const horizontalBorderLine: string = "─".repeat(maxLength);
-	console.log(`╭──${horizontalBorderLine}──╮`);
+	const horizontalBorderLine: string = "─".repeat(maxLength + 4);
+	console.log(`╭${horizontalBorderLine}╮`);
 
-	const fillerLine: string = " ".repeat(maxLength);
-	startupLogs.unshift(fillerLine);
-
-	const padLogLine: (line?: string) => string = (line = fillerLine) =>
+	const padLogLine: (line?: string) => string = (line = "") =>
 		`│  ${line}${" ".repeat(maxLength - line.length)}  │`;
+
 	startupLogs.forEach((line: string) => console.log(padLogLine(line)));
 
 	[
 		...["", "Server location:", `• http://127.0.0.1:${port}/`, ""].map(
 			(line: string) => padLogLine(line),
 		),
-		`╰──${horizontalBorderLine}──╯`,
+		`╰${horizontalBorderLine}╯`,
 		"",
 		"Logs:",
 	].forEach((line: string) => console.log(line));

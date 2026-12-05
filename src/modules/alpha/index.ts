@@ -1,10 +1,13 @@
 import { serveAPIResponse, throwAPIError } from "../../core/API/API";
+import type { IFullAPIData } from "../../core/API/API.types";
+
+import { type IAppModule, HTTPMethods } from "../../shared/types/common.types";
 import {
-    type ErrorList,
-    type IAppModule,
-    HTTPMethods,
-} from "../../shared/types/common.types";
-import getActiveErrors from "./utils/errorParsing";
+    getNumberValidationRule,
+    isRequestMalformed,
+} from "../../shared/utils/common";
+
+import type { IProduct, IStudent } from "./types/alpha.types";
 
 export const alpha: IAppModule = {
 	id: 0,
@@ -38,11 +41,6 @@ export const alpha: IAppModule = {
 			// /oblicz
 			path: "/products/sort",
 			executable: ({ ip, url, query: { reverse } }, res) => {
-				interface IProduct {
-					name: string;
-					price: number;
-				}
-
 				const products: IProduct[] = [
 						{
 							name: "Paper",
@@ -123,9 +121,12 @@ export const alpha: IAppModule = {
 			// /prostokat
 			path: "/rectangle",
 			executable: ({ ip, url, query }, res) => {
-				const a: number = Number.parseFloat(query.a?.toString() || ""),
-					b: number = Number.parseFloat(query.b?.toString() || ""),
-					errors: ErrorList = getActiveErrors([
+				const APIProps: IFullAPIData = { ip, url, res },
+					a: number = Number.parseFloat(query.a?.toString() || ""),
+					b: number = Number.parseFloat(query.b?.toString() || "");
+
+				if (
+					!isRequestMalformed(APIProps, [
 						{
 							predicate: isNaN(a),
 							msg: "Parameter 'a' is not a number!",
@@ -134,11 +135,9 @@ export const alpha: IAppModule = {
 							predicate: isNaN(b),
 							msg: "Parameter 'b' is not a number!",
 						},
-					]);
-
-				if (errors.length !== 0)
-					throwAPIError({ ip, url, res, errors });
-				else serveAPIResponse({ ip, url, res, result: a * b });
+					])
+				)
+					serveAPIResponse({ ...APIProps, result: a * b });
 			},
 		},
 		{
@@ -148,6 +147,7 @@ export const alpha: IAppModule = {
 				const celsius: number = Number.parseFloat(
 					temp?.toString() || "",
 				);
+
 				if (isNaN(celsius))
 					throwAPIError({
 						ip,
@@ -168,24 +168,22 @@ export const alpha: IAppModule = {
 			// /login
 			path: "/login",
 			executable: ({ ip, url, query: { login, password } }, res) => {
-				const errors: ErrorList = getActiveErrors([
-					{
-						predicate: typeof login === "undefined",
-						msg: "Login is required!",
-					},
-					{
-						predicate: typeof password === "undefined",
-						msg: "Password is required!",
-					},
-				]);
+				const APIProps: IFullAPIData = { ip, url, res };
 
-				if (errors.length !== 0)
-					throwAPIError({ ip, url, res, errors: errors });
-				else
+				if (
+					!isRequestMalformed(APIProps, [
+						{
+							predicate: typeof login === "undefined",
+							msg: "Login is required!",
+						},
+						{
+							predicate: typeof password === "undefined",
+							msg: "Password is required!",
+						},
+					])
+				)
 					serveAPIResponse({
-						ip,
-						url,
-						res,
+						...APIProps,
 						result:
 							login === "admin" && password === "1234"
 								? "Zalogowano pomyślnie"
@@ -200,6 +198,7 @@ export const alpha: IAppModule = {
 				const price: number = Number.parseFloat(
 					params.price.toString(),
 				);
+
 				serveAPIResponse({
 					ip,
 					url,
@@ -217,10 +216,10 @@ export const alpha: IAppModule = {
 		},
 		{
 			// /kalkulator/:a/:b/:operacja
-			path: "/kalkulator/:a/:b/:operacja",
+			path: "/kalkulator/:a/:b/:operation",
 			executable: ({ ip, url, params }, res) => {
-				const { operacja } = params,
-					opTypes: [string, string, string, string] = [
+				const { operation } = params,
+					supportedOperations: [string, string, string, string] = [
 						"add",
 						"substract",
 						"multiply",
@@ -228,31 +227,28 @@ export const alpha: IAppModule = {
 					],
 					a = Number.parseFloat(params.a.toString()),
 					b = Number.parseFloat(params.b.toString()),
-					errors: ErrorList = getActiveErrors([
+					APIProps: IFullAPIData = { ip, url, res };
+
+				if (
+					!isRequestMalformed(APIProps, [
 						{
-							predicate: !opTypes.includes(operacja.toString()),
-							msg: `Unimplemented operation request (${operacja})!`,
+							predicate: !supportedOperations.includes(
+								operation.toString(),
+							),
+							msg: `Unimplemented operation request (${operation})!`,
 						},
-						{
-							predicate: isNaN(a),
-							msg: `Parameter 'a' is not a number!`,
-						},
-						{
-							predicate: isNaN(b),
-							msg: `Parameter 'b' is not a number!`,
-						},
+						getNumberValidationRule({ contents: a, name: "a" }),
+						getNumberValidationRule({ contents: b, name: "b" }),
 						{
 							predicate:
-								operacja === "divide" && (a === 0 || b === 0),
+								operation === "divide" && (a === 0 || b === 0),
 							msg: `Cannot divide by zero!`,
 						},
-					]);
-
-				if (errors.length !== 0)
-					throwAPIError({ ip, url, res, errors });
-				else {
+					])
+				) {
 					let result: number;
-					switch (operacja) {
+
+					switch (operation) {
 						case "add":
 							result = a + b;
 							break;
@@ -267,15 +263,13 @@ export const alpha: IAppModule = {
 							break;
 						default:
 							throwAPIError({
-								ip,
-								url,
-								res,
+								...APIProps,
 								errors: ["Encountered an unexpected operator!"],
 							});
 							return;
 					}
 
-					serveAPIResponse({ ip, url, res, result });
+					serveAPIResponse({ ...APIProps, result });
 				}
 			},
 		},
@@ -302,11 +296,6 @@ export const alpha: IAppModule = {
 						errors: ["The minimum must be a positive number!"],
 					});
 				else {
-					interface IStudent {
-						name: string;
-						surname: string;
-						mark: number;
-					}
 					const students: readonly IStudent[] = Object.freeze(
 							[
 								{

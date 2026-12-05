@@ -1,33 +1,39 @@
-import { json } from "express";
-import { type Connection } from "mysql2/promise";
-
+import type { IFullAPIData } from "../../core/API/API.types";
 import { serveAPIResponse, throwISEError } from "../../core/API/API";
+
 import { env } from "../../core/config/env";
 
 import {
-    type ErrorList,
+    type IReadQueryResult,
+    ConnectionAttempt,
     HTTPMethods,
     IAppModule,
     IEnvironmentConfiguration,
 } from "../../shared/types/common.types";
-import { EnumerableBase } from "../../shared/types/enumerables.types";
+import type { EnumerableBase } from "../../shared/types/enumerables.types";
 
-import { IReadQueryResult } from "./types/CRUD.types";
 import {
-    executeNonRetrievalQueries,
     executeReadQuery,
     getNewConnection,
-    makeFetchRequest,
-    presentStudentsTableComparison,
+    serveNonRetrievalQueriesAPIResponse,
+    executeNonRetrievalQueries,
+    isReadQueryValid,
     throwMYSQL1Error,
+} from "../../shared/utils/databaseInteractions";
+
+import {
+    makeCRUDFetchRequest,
+    presentStudentsTableComparison,
 } from "./utils/databaseConnection";
 
-const { CRUDPath }: IEnvironmentConfiguration = env,
+const {
+		CRUD: { databaseCredentials, path },
+	}: IEnvironmentConfiguration = env,
 	CRUDPaths: EnumerableBase<string> = Object.freeze({
-		create: `${CRUDPath}/create`,
-		read: `${CRUDPath}/read`,
-		update: `${CRUDPath}/update`,
-		delete: `${CRUDPath}/delete`,
+		create: `${path}/create`,
+		read: `${path}/read`,
+		update: `${path}/update`,
+		delete: `${path}/delete`,
 	});
 
 export const CRUD: IAppModule = {
@@ -38,63 +44,58 @@ export const CRUD: IAppModule = {
 		{
 			path: CRUDPaths.create,
 			method: HTTPMethods.POST,
-			middleware: json(),
 			executable: async ({ ip, url, method }, res) => {
-				const connection: Connection = await getNewConnection(),
-					errors = await executeNonRetrievalQueries(connection, [
-						"DROP TABLE IF EXISTS Employees;",
-						"CREATE TABLE Employees(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY);",
-					]);
-				await connection.end();
+				const APIProps: IFullAPIData = { ip, url, res, method },
+					connection: ConnectionAttempt = await getNewConnection(
+						APIProps,
+						databaseCredentials,
+					);
 
-				if (errors.length === 0)
-					serveAPIResponse({
-						ip,
-						url,
-						method,
-						res,
-						result: [],
-					});
-				else
-					throwISEError({
-						ip,
-						url,
-						method,
-						res,
-						errors,
-					});
+				if (!connection) return;
+
+				if (
+					await executeNonRetrievalQueries(
+						connection,
+						[
+							"DROP TABLE IF EXISTS Employees;",
+							"CREATE TABLE Employees(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY);",
+						],
+						APIProps,
+					)
+				)
+					serveNonRetrievalQueriesAPIResponse(APIProps);
+
+				await connection.end();
 			},
 		},
 		{
 			path: CRUDPaths.create,
 			executable: async ({ ip, url }, res) => {
-				await makeFetchRequest(
-					"/create",
-					url,
-					res,
-					ip,
-					HTTPMethods.POST,
+				const APIProps: IFullAPIData = { ip, url, res };
+				if (
+					!(await makeCRUDFetchRequest(
+						"/create",
+						APIProps,
+						HTTPMethods.POST,
+					))
+				)
+					return;
+
+				const connection: ConnectionAttempt = await getNewConnection(
+					APIProps,
+					databaseCredentials,
 				);
 
-                if(res.headersSent)
-                    return;
-                
-				const connection = await getNewConnection(),
-					{ error, data }: IReadQueryResult = await executeReadQuery(
+				if (!connection) return;
+
+				const { data, error }: IReadQueryResult =
+					await executeReadQuery(
 						connection,
 						'SHOW TABLES LIKE "Employees";',
 					);
 
-				if (typeof error !== "undefined")
-					throwISEError({
-						ip,
-						url,
-						res,
-						errors: [error],
-					});
-				else if (typeof data !== "undefined")
-					serveAPIResponse({ ip, url, res, result: data });
-				else throwMYSQL1Error({ ip, url, res });
+				if (isReadQueryValid(APIProps, data, error))
+					serveAPIResponse({ ...APIProps, result: data });
 
 				await connection.end();
 			},
@@ -104,17 +105,25 @@ export const CRUD: IAppModule = {
 		{
 			path: CRUDPaths.read,
 			executable: async ({ ip, url }, res) => {
-				const connection = await getNewConnection(),
-					{ data, error }: IReadQueryResult = await executeReadQuery(
+				const APIProps: IFullAPIData = { ip, url, res },
+					connection: ConnectionAttempt = await getNewConnection(
+						APIProps,
+						databaseCredentials,
+					);
+
+				if (!connection) return;
+
+				const { data, error }: IReadQueryResult =
+					await executeReadQuery(
 						connection,
 						"SELECT * FROM STUDENTS;",
 					);
 
 				if (typeof error !== "undefined")
-					throwISEError({ ip, url, res, errors: [error] });
+					throwISEError({ ...APIProps, errors: [error] });
 				else if (typeof data !== "undefined")
-					serveAPIResponse({ ip, url, res, result: data });
-				else throwMYSQL1Error({ ip, url, res });
+					serveAPIResponse({ ...APIProps, result: data });
+				else throwMYSQL1Error(APIProps);
 
 				await connection.end();
 			},
@@ -125,20 +134,30 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.update,
 			method: HTTPMethods.PATCH,
 			executable: async ({ ip, url, method }, res) => {
-				const connection: Connection = await getNewConnection(),
-					masculineNames: readonly string[] = Object.freeze([
-						"Marian",
-						"Antoni",
-						"Sławek",
-					]),
-					errors: readonly string[] =
-						await executeNonRetrievalQueries(connection, [
-							`UPDATE Students SET Name = "${masculineNames[Math.trunc(Math.random() * masculineNames.length)]}" WHERE Id = 1;`,
-						]);
+				const APIProps: IFullAPIData = { ip, url, res, method },
+					connection: ConnectionAttempt = await getNewConnection(
+						APIProps,
+						databaseCredentials,
+					);
 
-				if (errors.length > 0)
-					throwISEError({ ip, url, method, res, errors });
-				else serveAPIResponse({ ip, url, method, res, result: [] });
+				if (!connection) return;
+
+				const masculineNames: readonly string[] = Object.freeze([
+					"Marian",
+					"Antoni",
+					"Sławek",
+				]);
+
+				if (
+					await executeNonRetrievalQueries(
+						connection,
+						[
+							`UPDATE Students SET Name = "${masculineNames[Math.trunc(Math.random() * masculineNames.length)]}" WHERE Id = 1;`,
+						],
+						{ ip, url, res, method },
+					)
+				)
+					serveNonRetrievalQueriesAPIResponse(APIProps);
 
 				await connection.end();
 			},
@@ -147,11 +166,9 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.update,
 			executable: async ({ ip, url }, res) =>
 				await presentStudentsTableComparison(
+					{ ip, url, res },
 					"/update",
 					HTTPMethods.PATCH,
-					res,
-					url,
-					ip,
 				),
 		},
 
@@ -160,26 +177,33 @@ export const CRUD: IAppModule = {
 			path: CRUDPaths.delete,
 			method: HTTPMethods.DELETE,
 			executable: async ({ ip, url, method }, res) => {
-				const connection = await getNewConnection(),
-					errors: ErrorList = await executeNonRetrievalQueries(
-						connection,
-						["DELETE FROM Students WHERE Id BETWEEN 2 AND 4;"],
+				const APIProps: IFullAPIData = { ip, url, res, method },
+					connection: ConnectionAttempt = await getNewConnection(
+						APIProps,
+						databaseCredentials,
 					);
 
-				if (errors.length > 0)
-					throwISEError({ ip, url, method, res, errors });
-				else serveAPIResponse({ ip, url, method, res, result: [] });
+				if (!connection) return;
+
+				if (
+					await executeNonRetrievalQueries(
+						connection,
+						["DELETE FROM Students WHERE Id BETWEEN 2 AND 4;"],
+						APIProps,
+					)
+				)
+					serveNonRetrievalQueriesAPIResponse(APIProps);
+
+				await connection.end();
 			},
 		},
 		{
 			path: CRUDPaths.delete,
 			executable: async ({ ip, url }, res) =>
 				await presentStudentsTableComparison(
+					{ ip, url, res },
 					"/delete",
-					"DELETE",
-					res,
-					url,
-					ip,
+					HTTPMethods.DELETE,
 				),
 		},
 	]),

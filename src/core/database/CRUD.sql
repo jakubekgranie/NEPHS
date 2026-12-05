@@ -37,11 +37,12 @@ INSERT INTO Students(ClassId, Name, Surname) VALUES
 
 DROP USER IF EXISTS "dbconn"@"localhost";
 DROP USER IF EXISTS "nephs"@"localhost";
- 
-CREATE USER "nephs"@"localhost" 
+DROP USER IF EXISTS "nephs-CRUD"@"localhost";
+
+CREATE USER "nephs-CRUD"@"localhost" 
 IDENTIFIED WITH caching_sha2_password
 BY "root";
 
 GRANT SELECT, INSERT, CREATE, DROP, UPDATE, DELETE
 ON school.*
-TO nephs@localhost;
+TO "nephs-CRUD"@"localhost";
